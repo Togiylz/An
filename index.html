@@ -62,12 +62,12 @@ dialog::backdrop{background:#061522b3}
 .sh{padding:20px 18px calc(24px + env(safe-area-inset-bottom,0px));display:grid;gap:18px}
 .hd{display:grid;grid-template-columns:104px minmax(0,1fr);gap:14px}.hd>div{display:grid;gap:6px;align-content:start}
 .sh h3{margin-bottom:8px}
-.tabs{display:flex;border-bottom:2px solid var(--line)}.tabs button{flex:1;min-height:46px;border:0;border-bottom:4px solid transparent;margin-bottom:-2px;background:none;font-weight:700;color:var(--dim)}.tabs [aria-pressed=true]{color:var(--red);border-color:var(--red)}
+.tabs{display:flex;border-bottom:2px solid var(--line)}.tabs button{flex:1 1 auto;padding:0 6px;min-height:46px;border:0;border-bottom:4px solid transparent;margin-bottom:-2px;background:none;font-weight:700;color:var(--dim)}.tabs [aria-pressed=true]{color:var(--red);border-color:var(--red)}
 .pane{display:grid;gap:18px;min-height:40vh;align-content:start}.gh{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px}.sh .gh h3{margin:0;font-size:18px}
 .sr{display:flex;align-items:center;gap:8px;border-bottom:2px solid var(--line)}.sr.me{background:var(--soft)}.so{flex:1;display:grid;grid-template-columns:48px minmax(0,1fr);gap:12px;align-items:center;padding:8px 4px;border:0;background:none;text-align:left}.so .pic{border-radius:8px}.so>span:last-child{display:grid;gap:1px}.so b{line-height:1.25}
 .tick{flex:none;width:46px;height:46px;margin-right:4px;border-radius:50%;border:2px solid var(--line);background:none;display:grid;place-items:center}.tick svg,.ep svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;color:transparent}.tick[aria-pressed=true]{background:var(--red);border-color:var(--red)}.tick[aria-pressed=true] svg{color:var(--onred)}
 .ep{display:grid;grid-template-columns:44px minmax(0,1fr) 24px;gap:10px;align-items:center;width:100%;min-height:52px;padding:7px 8px;margin-top:-18px;border:0;border-bottom:2px solid var(--line);background:none;text-align:left}.ep:first-of-type{margin-top:0}.ep i{font-style:normal;font-weight:800;font-size:18px;text-align:center;color:var(--dim)}.ep>span{display:grid}.ep b{line-height:1.3}.ep[aria-pressed=true] svg,.ep[aria-pressed=true] i,.nx i{color:var(--red)}.nx{background:var(--soft)}.ep:disabled{opacity:.62;cursor:default}
-.x{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom,0px))}dialog #toast{bottom:calc(74px + env(safe-area-inset-bottom,0px))}.sh a{color:var(--red);font-weight:700}
+.x{display:flex;gap:8px}.x .b{flex:1;box-shadow:0 0 0 4px var(--bg)}.x{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom,0px))}dialog #toast{bottom:calc(74px + env(safe-area-inset-bottom,0px))}.sh a{color:var(--red);font-weight:700}
 #toast{position:fixed;z-index:9;left:50%;translate:-50% 0;bottom:calc(76px + env(safe-area-inset-bottom,0px));width:max-content;max-width:calc(100% - 24px);display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;background:var(--ink);color:var(--bg);border-radius:18px;padding:10px 14px;font-size:15px;font-weight:700}
 #toast[hidden]{display:none}#toast button{min-height:44px;border:0;border-radius:14px;padding:6px 12px;background:var(--red);color:var(--onred);font-weight:700}
 </style>
@@ -97,7 +97,7 @@ dialog::backdrop{background:#061522b3}
 /* ---------- Kayıt ----------
    list[id] = {m: anime bilgisi, s: W izliyorum | C izledim | P izleyeceğim | D bıraktım,
                p: izlenen bölüm, r: 2 sevdim | 1 idare eder | 0 sevmedim, end: elle düzeltme, at: tarih} */
-const KEY='anime-takip.v1';
+const KEY='anime-takip.v1',VER=3;
 let S={list:{},skip:[],en:true,ref:0};
 try{S={...S,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
 let saveOk=true;
@@ -114,7 +114,7 @@ const ST={W:'İzliyorum',C:'İzledim',P:'İzleyeceğim',D:'Bıraktım'};
 const RT=[[2,'Sevdim'],[1,'İdare eder'],[0,'Sevmedim']];
 
 /* ---------- AniList ---------- */
-const F=`id title{romaji english} format status episodes seasonYear startDate{year month day} endDate{year month day} source genres averageScore popularity coverImage{large} nextAiringEpisode{episode airingAt} tags{name rank} relations{edges{relationType(version:2) node{id type format status episodes chapters title{romaji english} coverImage{medium} startDate{year month day}}}}`;
+const F=`id idMal title{romaji english} format status episodes seasonYear startDate{year month day} endDate{year month day} source genres averageScore popularity coverImage{large} nextAiringEpisode{episode airingAt} tags{name rank} relations{edges{relationType(version:2) node{id type format status episodes chapters title{romaji english} coverImage{medium} startDate{year month day}}}}`;
 const cache=new Map(),hits=[];
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function gql(query,variables={}){
@@ -142,6 +142,55 @@ const page=async(args,n=1,v={},decl='')=>{
   return{items:d.Page.media.map(slim),more:d.Page.pageInfo.hasNextPage};
 };
 const byIds=async ids=>{let o=[];for(let i=0;i<ids.length;i+=50)o=o.concat((await page(`id_in:[${ids.slice(i,i+50).map(Number)}]`)).items);return o};
+
+/* ---------- Yaş sınırı ----------
+   AniList yalnızca +18'i ayırıyor. Yaş bilgisi MyAnimeList'ten, Jikan API ile geliyor (saniyede 3, dakikada 60 istek). */
+const AKEY='anime-takip.yas';let AGE={};
+try{AGE=JSON.parse(localStorage.getItem(AKEY)||'{}')}catch{}
+const AT={g:'Her yaş',pg:'Çocuk (PG)',pg13:'13+',r17:'17+',r:'17+, çıplaklık',rx:'18+'};
+const AG={kid:['g','pg'],max13:['g','pg','pg13'],r17:['r17','r']};
+const AO=[['','Fark etmez'],['kid','Her yaşa uygun'],['max13','En fazla 13+'],['r17','17+']];
+const MG={Action:1,Adventure:2,Comedy:4,Drama:8,Fantasy:10,Horror:14,'Mahou Shoujo':66,Mecha:18,Music:19,Mystery:7,Psychological:40,Romance:22,'Sci-Fi':24,'Slice of Life':36,Sports:30,Supernatural:37,Thriller:41,Ecchi:9};
+const code=x=>/^G\b/.test(x)?'g':/^PG-13/.test(x)?'pg13':/^PG/.test(x)?'pg':/^R\+/.test(x)?'r':/^Rx/i.test(x)?'rx':/^R\b/.test(x)?'r17':null;
+const ageOf=m=>m.idMal?AGE[m.idMal]:null;
+const ageOk=(m,a)=>!a||AG[a].includes(ageOf(m));
+let jq=Promise.resolve(),jh=[];
+function jikan(path){
+  const go=async()=>{
+    for(let i=0;;i++){
+      for(;;){while(jh.length&&Date.now()-jh[0]>6e4)jh.shift();if(jh.length<50)break;await wait(6e4-(Date.now()-jh[0])+50)}
+      jh.push(Date.now());let q;
+      try{q=await fetch('https://api.jikan.moe/v4/'+path)}catch{throw Error('yas')}
+      if(q.ok){const j=await q.json().catch(()=>null);await wait(380);if(j)return j;throw Error('yas')}
+      if(q.status===404)return{data:null};
+      if(i>=2)throw Error('yas');
+      await wait(1500*(i+1));
+    }
+  };
+  const p=jq.then(go);jq=p.catch(()=>{});return p;
+}
+const learn=a=>{for(const x of a)if(x?.mal_id)AGE[x.mal_id]=code(x.rating||'');try{localStorage.setItem(AKEY,JSON.stringify(AGE))}catch{}};
+async function age(m){if(m.idMal&&!(m.idMal in AGE)){const j=await jikan('anime/'+(+m.idMal));learn([j.data||{mal_id:m.idMal}])}return ageOf(m)}
+// Yaş seçiliyken aday havuzunu MyAnimeList'ten al, ayrıntıları AniList'ten doldur
+async function aged(args,n,a,{sort,genres:g=[],...q}){
+  const ids=[];let more=false;
+  for(const k of AG[a]){
+    const u=new URLSearchParams({rating:k,page:n,limit:25,order_by:sort,sort:'desc',...Object.fromEntries(Object.entries(q).filter(x=>x[1]))});
+    if(g.length)u.set('genres',g.map(x=>MG[x]).join(','));
+    const j=await jikan('anime?'+u);
+    // Arama sonucu doğru yaş grubundan geldiği için rating boşsa sorguyu esas al
+    learn((j.data||[]).map(x=>({...x,rating:x.rating||{g:'G',pg:'PG',pg13:'PG-13',r17:'R',r:'R+'}[k]})));
+    ids.push(...(j.data||[]).map(x=>+x.mal_id));more||=!!j.pagination?.has_next_page;
+  }
+  let items=[];
+  for(let i=0;i<ids.length;i+=50)items=items.concat((await page(`idMal_in:[${ids.slice(i,i+50)}],${args}`)).items);
+  return{items,more};
+}
+async function ageFill(list,alive,draw){
+  let k=0;const w=list.filter(m=>m.idMal&&!(m.idMal in AGE)).slice(0,45);
+  try{for(const m of w){if(!alive())return;await age(m);if(++k%4===0&&alive())draw()}}catch(e){console.warn('Yaş bilgisi alınamadı',e)}
+  if(w.length&&alive())draw();
+}
 
 /* ---------- Kurallar ---------- */
 const rel=(m,t)=>m.relations.edges.filter(e=>e.relationType===t&&e.node.type==='ANIME'&&/^(TV|TV_SHORT|ONA|MOVIE)$/.test(e.node.format||'TV')).map(e=>e.node);
@@ -187,10 +236,10 @@ async function chain(id){
   return n;
 }
 async function refresh(force){
-  if(!all().length||!force&&S.v===2&&Date.now()-S.ref<36e5)return;
+  if(!all().length||!force&&S.v===VER&&Date.now()-S.ref<36e5)return;
   if(force)cache.clear();
   for(const m of await byIds(all().map(e=>e.m.id)))if(S.list[m.id])S.list[m.id].m=m;
-  S.ref=Date.now();S.v=2;save();
+  S.ref=Date.now();S.v=VER;save();
 }
 
 /* ---------- Seri: sezonlar, filmler, OVA'lar ---------- */
@@ -202,7 +251,7 @@ const GR=[['s','Sezonlar'],['f','Filmler'],['o','OVA ve özel bölümler'],['x',
 async function series(m,alive){
   let c=SER[m.id];
   if(!c||Date.now()-c.t>6048e5){
-    if(S.v!==2)[m]=await byIds([m.id]);
+    if(S.v!==VER)[m]=await byIds([m.id]);
     const seen=new Set([m.id]),main=new Set,kid=new Set,side=new Set;let f=[m];
     for(let i=0;f.length&&i<14&&seen.size<150;i++){
       const nx=[];
@@ -251,7 +300,7 @@ function taste(){const t={};for(const e of all()){const w=weight(e),v=vec(e.m);f
 function cos(t,v){let a=0,b=0,c=0;for(const k in v){a+=(t[k]||0)*v[k];c+=v[k]**2}for(const k in t)b+=t[k]**2;return b&&c?a/Math.sqrt(b*c):0}
 
 /* ---------- Ekran durumu ---------- */
-const U={tab:'',pop:'POPULARITY_DESC',q:'',ls:'W',lq:'',bm:'story',bs:'all',bg:'',bo:'SCORE_DESC',og:[],oy:'',op:'0',of:'',oe:false,oo:'match'};
+const U={tab:'',pop:'POPULARITY_DESC',q:'',ls:'W',lq:'',bm:'story',bs:'all',bg:'',bo:'SCORE_DESC',ba:'',oa:'',sa:'',saging:false,og:[],oy:'',op:'0',of:'',oe:false,oo:'match'};
 let V={items:[],n:0,more:false,load:false,err:null},run=0,extra=[];
 const opt=(a,v)=>a.map(([k,t])=>`<option value="${esc(k)}"${k===v?' selected':''}>${esc(t)}</option>`).join('');
 const press=(act,v,t,on)=>`<button class="b" data-a="${act}" data-v="${esc(v)}" aria-pressed="${on}">${esc(t)}</button>`;
@@ -272,19 +321,21 @@ function top_(){
   :t==='bitenler'?`<div class="row">${press('bm','story','Hikâyesi biten',U.bm==='story')}${press('bm','season','Sezonu biten',U.bm==='season')}</div>
     <div class="f"><label>Nerede<select id="bs">${opt([['all','Tüm animeler'],['mine','Listemdekiler']],U.bs)}</select></label>
     <label>Tür<select id="bg">${opt([['','Hepsi'],...genres],U.bg)}</select></label>
-    <label>Sıralama<select id="bo">${opt([['SCORE_DESC','Beğenilme'],['POPULARITY_DESC','Popülerlik'],['END_DATE_DESC','En son biten']],U.bo)}</select></label></div>
+    <label>Sıralama<select id="bo">${opt([['SCORE_DESC','Beğenilme'],['POPULARITY_DESC','Popülerlik'],['END_DATE_DESC','En son biten']],U.bo)}</select></label>
+    <label>Yaş sınırı<select id="ba">${opt(AO,U.ba)}</select></label></div>
     ${U.bm==='story'?'<p class="dim">Bu bir tahmin: devam sezonuna ve uyarlandığı eserin durumuna bakıyor. Yanlışsa animeyi açıp düzelt.</p>':''}`
   :t==='oner'?`<h2>Bana öner</h2><div class="chips">${genres.map(([k,n])=>press('og',k,n,U.og.includes(k))).join('')}</div>
     <div class="f"><label>Sıralama<select id="oo">${opt([['match','Zevkime göre'],['score','Beğenilme'],['pop','Popülerlik'],['new','En yeni']],U.oo)}</select></label>
     <label>Dönem<select id="oy">${opt([['','Hepsi'],['2025-2099','2025 ve sonrası'],['2020-2024','2020-2024'],['2010-2019','2010-2019'],['2000-2009','2000-2009'],['1900-1999','2000 öncesi']],U.oy)}</select></label>
     <label>En az puan<select id="op">${opt([['0','Fark etmez'],['70','70'],['75','75'],['80','80'],['85','85']],U.op)}</select></label>
-    <label>Biçim<select id="of">${opt([['','Hepsi'],['TV','Dizi'],['MOVIE','Film']],U.of)}</select></label></div>
+    <label>Biçim<select id="of">${opt([['','Hepsi'],['TV','Dizi'],['MOVIE','Film']],U.of)}</select></label>
+    <label>Yaş sınırı<select id="oa">${opt(AO,U.oa)}</select></label></div>
     <label class="ck"><input type="checkbox" id="oe"${U.oe?' checked':''}>Yalnızca hikâyesi bitenler</label>`:'';
 }
 
 /* ---------- Parçalar ---------- */
 const img=u=>url(u)?`<img src="${url(u)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:'';
-const meta=m=>[FM[m.format],m.seasonYear||m.startDate?.year,m.episodes&&m.format!=='MOVIE'?m.episodes+' bölüm':'',m.averageScore?'Puan '+m.averageScore:''].filter(Boolean).join(' · ');
+const meta=m=>[FM[m.format],m.seasonYear||m.startDate?.year,m.episodes&&m.format!=='MOVIE'?m.episodes+' bölüm':'',m.averageScore?'Puan '+m.averageScore:'',AT[ageOf(m)]].filter(Boolean).join(' · ');
 const item=(m,mid,btn='',cover=m.coverImage?.large||m.coverImage?.medium)=>`<article class="it"><button class="pic" data-a="open" data-id="${+m.id}" aria-label="${esc(name(m))} ayrıntı">${img(cover)}</button><div><button class="t" data-a="open" data-id="${+m.id}">${esc(name(m))}</button>${mid}<div class="row">${btn}</div></div></article>`;
 const btn=(a,id,v,t,p)=>`<button class="b${p?' p':''}" data-a="${a}" data-id="${+id}" data-v="${esc(v)}">${esc(t)}</button>`;
 const sec=(t,h)=>`<section><h2>${t}</h2><div class="list">${h}</div></section>`;
@@ -292,7 +343,7 @@ const when=s=>new Date(s*1e3).toLocaleString('tr-TR',{weekday:'long',day:'numeri
 const ago=s=>{const d=s*1e3-Date.now(),a=Math.abs(d),r=new Intl.RelativeTimeFormat('tr',{numeric:'auto'}),g=Math.sign(d);return a<36e5?r.format(g*Math.round(a/6e4),'minute'):a<864e5?r.format(g*Math.round(a/36e5),'hour'):r.format(g*Math.round(a/864e5),'day')};
 const dt=d=>d?.year?(d.month?new Date(d.year,d.month-1,d.day||1).toLocaleDateString('tr-TR',{month:'long',year:'numeric',...(d.day?{day:'numeric'}:{})}):String(d.year)):'';
 const rate=e=>RT.map(([v,t])=>`<button class="b" data-a="rate" data-id="${+e.m.id}" data-v="${v}" aria-pressed="${e.r===v}">${t}</button>`).join('');
-const fail=()=>`<div class="note"><h3>${V.err==='limit'?'AniList istek sınırına takıldık':'AniList verisi alınamadı'}</h3><p>${V.err==='limit'?'Bir dakika bekleyip tekrar dene.':V.err==='net'?(self!==top?'Bu sayfa bir önizleme içinde açık ve önizlemeler dış bağlantıları engelliyor. Dosyayı tarayıcıda ya da kendi adresinde aç.':'İnternet bağlantını kontrol et. Çok hızlı gezdiysen AniList sınırı da olabilir, bir dakika sonra tekrar dene.'):esc(V.err)}</p><button class="b p" data-a="again">Tekrar dene</button></div>`;
+const fail=()=>`<div class="note"><h3>${V.err==='yas'?'Yaş bilgisi alınamadı':V.err==='limit'?'AniList istek sınırına takıldık':'AniList verisi alınamadı'}</h3><p>${V.err==='yas'?'Yaş sınırı MyAnimeList’ten geliyor ve şu an yanıt vermiyor. Biraz sonra dene ya da yaş sınırını Fark etmez yap.':V.err==='limit'?'Bir dakika bekleyip tekrar dene.':V.err==='net'?(self!==top?'Bu sayfa bir önizleme içinde açık ve önizlemeler dış bağlantıları engelliyor. Dosyayı tarayıcıda ya da kendi adresinde aç.':'İnternet bağlantını kontrol et. Çok hızlı gezdiysen AniList sınırı da olabilir, bir dakika sonra tekrar dene.'):esc(V.err)}</p><button class="b p" data-a="again">Tekrar dene</button></div>`;
 
 function body(){
   const t=U.tab;let h='';
@@ -302,13 +353,13 @@ function body(){
   if(t==='bitenler'){
     let x=V.items;
     if(U.bs==='mine')x=all().map(e=>e.m).filter(m=>!U.bg||m.genres.includes(U.bg)).sort(U.bo==='END_DATE_DESC'?(a,b)=>num(b.endDate)-num(a.endDate):U.bo==='SCORE_DESC'?(a,b)=>(b.averageScore||0)-(a.averageScore||0):(a,b)=>b.popularity-a.popularity);
-    x=x.filter(m=>U.bm==='story'?story(m).k==='yes':m.status==='FINISHED');
+    x=x.filter(m=>ageOk(m,U.ba)&&(U.bm==='story'?story(m).k==='yes':m.status==='FINISHED'));
     h=`<div class="list">${x.map(m=>{const s=story(m),e=S.list[m.id];return item(m,`<p class="dim">${meta(m)}</p><p class="dim">${m.endDate?.year?'Bitiş: '+dt(m.endDate)+'. ':''}${esc(s.w)}</p>`,e?`<span class="hot">${ST[e.s]}</span>`:btn('set',m.id,'P','Listeme al',1)+btn('set',m.id,'C','İzledim'))}).join('')}</div>`+(!x.length&&!V.load&&!V.err?`<p>${U.bs==='mine'?'Listende buna uyan anime yok.':'Bu sayfada uyan çıkmadı, biraz daha yükle.'}</p>`:'');
   }
   if(t==='oner')h=viewRec();
   if(V.err)h+=fail();
-  if(V.load)h+='<p class="dim" style="padding-block:18px">Yükleniyor…</p>';
-  else if(V.more&&!V.err)h+='<button class="b more" data-a="more">Daha fazla</button>';
+  if(V.load||V.aging)h+=`<p class="dim" style="padding-block:18px">${V.load?'Yükleniyor…':'Yaş bilgileri kontrol ediliyor…'}</p>`;
+  if(!V.load&&V.more&&!V.err)h+='<button class="b more" data-a="more">Daha fazla</button>';
   $('#body').innerHTML=h;
 }
 const num=d=>(d?.year||0)*1e4+(d?.month||0)*100+(d?.day||0);
@@ -338,7 +389,7 @@ function viewList(){
 }
 function viewRec(){
   const t=taste(),[a,b]=(U.oy||'0-9999').split('-').map(Number),sk=new Set(S.skip);
-  const x=V.items.filter(m=>!S.list[m.id]&&!sk.has(m.id)&&U.og.every(g=>m.genres.includes(g))&&(m.startDate?.year||0)>=a&&(m.startDate?.year||0)<=b&&(m.averageScore||0)>=+U.op&&(!U.of||m.format===U.of)&&/FINISHED|RELEASING/.test(m.status)
+  const x=V.items.filter(m=>!S.list[m.id]&&!sk.has(m.id)&&U.og.every(g=>m.genres.includes(g))&&(m.startDate?.year||0)>=a&&(m.startDate?.year||0)<=b&&(m.averageScore||0)>=+U.op&&(!U.of||m.format===U.of)&&ageOk(m,U.oa)&&/FINISHED|RELEASING/.test(m.status)
     &&!rel(m,'PREQUEL').some(p=>S.list[p.id]?.s!=='C')&&(!U.oe||story(m).k==='yes'));
   const sc=m=>.55*cos(t,vec(m))+.3*((m.averageScore||55)-55)/35+.15*Math.min(1,(m.from?.length||0)/3);
   x.sort(U.oo==='score'?(p,q)=>(q.averageScore||0)-(p.averageScore||0):U.oo==='pop'?(p,q)=>q.popularity-p.popularity:U.oo==='new'?(p,q)=>num(q.startDate)-num(p.startDate):(p,q)=>sc(q)-sc(p));
@@ -352,11 +403,15 @@ async function load(add){
   const id=++run,t=U.tab,n=add?V.n+1:1;
   V=add?{...V,load:true,err:null}:{items:[],n:0,more:false,load:true,err:null};
   if(t==='listem'||t==='bitenler'&&U.bs==='mine')V.load=false;
-  body();if(!V.load)return;
+  body();
+  if(!V.load){if(t==='bitenler'&&U.ba)await fillAges(id,all().map(e=>e.m));return}
   try{
     let r={items:[],more:false};
     if(t==='ekle')r=U.q?await page('search:$q,sort:[SEARCH_MATCH]',n,{q:U.q},'($q:String)'):await page(G[U.pop]?`genre_in:[${JSON.stringify(U.pop)}],sort:[POPULARITY_DESC]`:`sort:[${U.pop}]`,n);
-    if(t==='bitenler')r=await page(`status:FINISHED,popularity_greater:5000,format_in:[TV,TV_SHORT,ONA,MOVIE],sort:[${U.bo}]${U.bg?`,genre_in:[${JSON.stringify(U.bg)}]`:''}`,n);
+    if(t==='bitenler'){
+      const q=`status:FINISHED,popularity_greater:5000,format_in:[TV,TV_SHORT,ONA,MOVIE],sort:[${U.bo}]${U.bg?`,genre_in:[${JSON.stringify(U.bg)}]`:''}`;
+      r=U.ba?await aged(q,n,U.ba,{sort:{SCORE_DESC:'score',POPULARITY_DESC:'members',END_DATE_DESC:'end_date'}[U.bo],status:'complete',genres:U.bg?[U.bg]:[]}):await page(q,n);
+    }
     if(t==='yeni'){
       await refresh();
       const d=await gql(`{Page(page:1,perPage:50){airingSchedules(airingAt_lesser:${Math.floor(Date.now()/6e5)*600},sort:[TIME_DESC]){episode airingAt media{id title{romaji english} genres popularity isAdult coverImage{large}}}}}`);
@@ -368,10 +423,17 @@ async function load(add){
     V={items:V.items.concat(r.items.filter(m=>!got.has(m.id))),n,more:r.more,load:false,err:null};
   }catch(e){if(id!==run)return;V={...V,load:false,err:e.message}}
   body();head();
+  if(t==='oner'&&U.oa)await fillAges(id,V.items);
+}
+async function fillAges(id,list){
+  const on=()=>id===run;
+  if(!list.some(m=>m.idMal&&!(m.idMal in AGE)))return;
+  V.aging=true;body();await ageFill(list,on,body);
+  if(on()){V.aging=false;body()}
 }
 async function recs(n){
   const[a,b]=U.oy.split('-'),args=[U.og.length&&`genre_in:${JSON.stringify(U.og)}`,U.oy&&`startDate_greater:${a}0000,startDate_lesser:${b}1231`,+U.op&&`averageScore_greater:${U.op-1}`,U.of?`format:${U.of}`:'format_in:[TV,ONA,MOVIE]',U.oe&&'status:FINISHED','popularity_greater:3000',`sort:[${{match:'SCORE_DESC',score:'SCORE_DESC',pop:'POPULARITY_DESC',new:'START_DATE_DESC'}[U.oo]}]`].filter(Boolean).join(',');
-  const r=await page(args,n);
+  const r=U.oa?await aged(args,n,U.oa,{sort:{match:'score',score:'score',pop:'members',new:'start_date'}[U.oo],genres:U.og,start_date:U.oy&&a+'-01-01',end_date:U.oy&&b+'-12-31',min_score:+U.op?Math.max(0,U.op/10-1):'',type:U.of.toLowerCase()}):await page(args,n);
   if(n>1||!all().length)return r;
   // En sevilen animelerin AniList kullanıcı önerileri; gelmezse yukarıdaki havuzla devam
   try{
@@ -389,7 +451,7 @@ async function recs(n){
 }
 
 /* ---------- Ayrıntı ---------- */
-let cur=null,dt_='gen',sg={},rng=null;
+let cur=null,dt_='gen',sg={},sm={},rng=null,back=[];
 const info={};
 const mark=m=>{const e=S.list[m.id];return e?(e.s==='W'?`İzliyorum, ${e.p}${m.episodes?' / '+m.episodes:''}`:ST[e.s]):m.status==='NOT_YET_RELEASED'?'Duyuruldu':m.status==='RELEASING'?'Yayında':''};
 function vSer(m){
@@ -414,6 +476,33 @@ function vEp(m,x){
   }
   return h;
 }
+function vSim(m){
+  const a=sm[m.id];
+  if(a==='err')return'<p>Benzer animeler alınamadı.</p><button class="b" data-a="tab" data-v="sim">Tekrar dene</button>';
+  if(!a)return'<p class="dim">Benzerleri aranıyor…</p>';
+  const ok=a.filter(x=>ageOk(x,U.sa)),seen=x=>/[CD]/.test(S.list[x.id]?.s),
+    row=x=>{const e=S.list[x.id],g=x.genres.filter(g=>m.genres.includes(g)).slice(0,3).map(g=>G[g]||g);return item(x,`<p class="dim">${meta(x)}</p>${g.length?`<p class="hot">Ortak: ${esc(g.join(', '))}</p>`:''}`,e?`<span class="hot">${ST[e.s]}</span>`:btn('set',x.id,'P','Listeme al',1)+btn('set',x.id,'C','İzledim'))};
+  const n=ok.filter(x=>!seen(x)),o=ok.filter(seen);
+  return`<div class="f"><label>Yaş sınırı<select id="sa">${opt(AO,U.sa)}</select></label></div>
+  <div>${n.map(row).join('')||(U.saging?'':'<p>Bu yaş sınırına uyan izlemediğin benzer anime yok.</p>')}${U.saging?'<p class="dim">Yaş bilgileri kontrol ediliyor…</p>':''}</div>${o.length?`<div><h3>Zaten izlediklerin</h3>${o.map(row).join('')}</div>`:''}`;
+}
+async function similar(m){
+  const fam=new Set([m.id,...kin(m).map(e=>e.node.id),...(SER[m.id]?.ids||[])]),v={};
+  const d=await gql(`{Media(id:${+m.id}){recommendations(perPage:25,sort:[RATING_DESC]){nodes{rating mediaRecommendation{id type}}}}}`);
+  for(const x of d.Media.recommendations.nodes)if(x.mediaRecommendation?.type==='ANIME'&&x.rating>0&&!fam.has(x.mediaRecommendation.id))v[x.mediaRecommendation.id]=x.rating;
+  const ids=Object.keys(v);let a=ids.length?await byIds(ids):[];
+  // Kullanıcı önerisi azsa aynı türlerin popülerlerinden tamamla
+  if(a.length<12&&m.genres.length)a=a.concat((await page(`genre_in:${JSON.stringify(m.genres.slice(0,2))},format_in:[TV,ONA,MOVIE],popularity_greater:10000,sort:[SCORE_DESC]`)).items
+    .filter(x=>!v[x.id]&&!fam.has(x.id)&&!rel(x,'PREQUEL').length).sort((x,y)=>cos(vec(m),vec(y))-cos(vec(m),vec(x))).slice(0,16-a.length));
+  const mx=Math.max(1,...Object.values(v)),sc=x=>.5*Math.sqrt((v[x.id]||0)/mx)+.5*cos(vec(m),vec(x));
+  return a.sort((x,y)=>sc(y)-sc(x));
+}
+async function simAges(){
+  const m=cur,a=sm[m.id];if(!U.sa||!Array.isArray(a)||U.saging)return;
+  U.saging=true;again();
+  await ageFill(a,()=>cur===m||cur?.id===m.id&&$('#dlg').open,again);
+  U.saging=false;again();
+}
 const vGen=(m,x,e)=>`${e?`<div><h3>Nasıldı?</h3><div class="row">${rate(e)}</div></div>
   <div><h3>Hikâyesi bitti mi?</h3><div class="row">${[['','Otomatik'],['yes','Bitti'],['no','Bitmedi']].map(([k,t])=>`<button class="b" data-a="send" data-v="${k}" aria-pressed="${(e.end||'')===k}">${t}</button>`).join('')}</div></div>`:''}
   ${x?.links?.length?`<div><h3>Resmî yayınlar</h3><p>${x.links.map(l=>`<a href="${url(l.url)}" target="_blank" rel="noopener">${esc(l.site)}</a>`).join(', ')}</p></div>`:''}
@@ -422,13 +511,13 @@ const vGen=(m,x,e)=>`${e?`<div><h3>Nasıldı?</h3><div class="row">${rate(e)}</d
 function sheet(m){
   const same=cur?.id===m.id&&$('#dlg').open,y=$('#dlg').scrollTop,cx=$('#dlg .chips')?.scrollLeft;
   cur=m;document.body.append($('#toast'));const e=S.list[m.id],s=story(m),x=info[m.id];
-  const tabs=[kin(m).length||S.v!==2?['ser','Seri']:0,m.format!=='MOVIE'?['ep','Bölümler']:0,['gen','Ayrıntı']].filter(Boolean);
+  const tabs=[kin(m).length||S.v!==VER?['ser','Seri']:0,m.format!=='MOVIE'?['ep','Bölümler']:0,['sim','Benzer'],['gen','Ayrıntı']].filter(Boolean);
   if(!tabs.some(t=>t[0]===dt_))dt_=tabs[0][0];
   $('#dlg').innerHTML=`<div class="sh"><div class="hd"><div class="pic">${img(m.coverImage?.large)}</div><div><h2>${esc(name(m))}</h2><p class="dim">${meta(m)}</p><p class="dim">${m.genres.map(g=>esc(G[g]||g)).join(', ')}</p><p><b>${badge(s.k)}</b><br><span class="dim">${esc(s.w)}</span></p></div></div>
   <div class="row">${Object.entries(ST).map(([k,t])=>`<button class="b" data-a="sset" data-v="${k}" aria-pressed="${e?.s===k}">${t}</button>`).join('')}</div>
   <div class="tabs">${tabs.map(([k,t])=>`<button data-a="tab" data-v="${k}" aria-pressed="${dt_===k}">${t}</button>`).join('')}</div>
-  <div class="pane">${dt_==='ser'?vSer(m):dt_==='ep'?vEp(m,x):vGen(m,x,e)}</div>
-  <button class="b p x" data-a="close">Kapat</button></div>`;
+  <div class="pane">${dt_==='ser'?vSer(m):dt_==='ep'?vEp(m,x):dt_==='sim'?vSim(m):vGen(m,x,e)}</div>
+  <div class="x">${back.length?'<button class="b" data-a="back">Geri</button>':''}<button class="b p" data-a="close">Kapat</button></div></div>`;
   if(!$('#dlg').open)$('#dlg').showModal();
   if(!$('#toast').hidden)$('#dlg').append($('#toast'));
   $('#dlg').scrollTop=same?y:0;if(same&&cx&&$('#dlg .chips'))$('#dlg .chips').scrollLeft=cx;
@@ -440,6 +529,16 @@ async function fill(){
     delete sg[id];again();
     try{const g=await series(m,()=>on()&&dt_==='ser');if(g)sg[id]=g}catch(e){console.warn(e);sg[id]='err'}
     if(on())again();
+  }
+  if(m.idMal&&!(m.idMal in AGE))age(m).then(()=>on()&&again(),()=>{});
+  if(dt_==='sim'){
+    if(!sm[id]||sm[id]==='err'){
+      delete sm[id];again();
+      try{sm[id]=await similar(m)}catch(e){console.warn(e);sm[id]='err'}
+      if(on())again();
+    }
+    if(on())await simAges();
+    return;
   }
   if(dt_!=='ser'&&!info[id]){
     try{
@@ -457,10 +556,11 @@ function titles(a,m){
   if(max&&hi>max){if(hi-lo+1!==max)return{};off=lo-1}
   return Object.fromEntries(t.map(([n,x])=>[n-off,x]));
 }
-async function open_(id,tab){
+async function open_(id,tab,ret){
   let m=S.list[id]?.m||REG.get(id);
   if(!m)[m]=await byIds([id]);
   if(!m)return;
+  if(!ret&&$('#dlg').open&&cur&&cur.id!==id)back.push([cur.id,dt_,$('#dlg').scrollTop]);
   dt_=tab||(kin(m).length?'ser':'ep');rng=null;sheet(m);await fill();
 }
 let tt;
@@ -469,7 +569,7 @@ function toast(t,label,fn){
   if(label){const k=document.createElement('button');k.textContent=label;k.onclick=()=>{b.hidden=true;fn()};b.append(k)}
   tt=setTimeout(()=>b.hidden=true,label?7000:3000);
 }
-const undo=(id,old)=>()=>{if(old)S.list[id]=old;else delete S.list[id];save();body()};
+const undo=(id,old)=>()=>{if(old)S.list[id]=old;else delete S.list[id];save();again();body()};
 const added=(m,old)=>{
   const t=`${name(m)}: ${ST[S.list[m.id].s].toLocaleLowerCase('tr')}`;
   if(S.list[m.id].s==='C'&&[...rel(m,'SEQUEL'),...rel(m,'PREQUEL')].some(x=>!S.list[x.id]&&x.status==='FINISHED'))toast(t,'Tüm sezonlarını izledim',()=>seasons(m.id));
@@ -486,6 +586,7 @@ const act={
   },
   open:id=>void open_(id).catch(e=>toast('Açılamadı: '+e.message)),
   grp:id=>void open_(id,'ser'),
+  back(){const[i,t,y]=back.pop();void open_(i,t,1);$('#dlg').scrollTop=y},
   sopen:id=>void open_(id,(S.list[id]?.m||REG.get(id))?.format==='MOVIE'?'gen':'ep'),
   tab(_,v){dt_=v;again();void fill()},
   rng(_,v){rng=+v;again()},
@@ -507,7 +608,7 @@ const act={
   },
   grate(id,v){const g=groups(all().filter(e=>e.s==='C')).find(g=>g.some(e=>e.m.id===id)),on=g.every(e=>e.r===+v);for(const e of g)e.r=on?undefined:+v;save();body()},
   tgrp(){S.grp=S.grp===false;save();body()},
-  async set(id,v){const o=S.list[id]&&{...S.list[id]},m=o?.m||REG.get(id);if(m)put(m,v);else await putId(id,v);added(S.list[id].m,o);body()},
+  async set(id,v){const o=S.list[id]&&{...S.list[id]},m=o?.m||REG.get(id);if(m)put(m,v);else await putId(id,v);added(S.list[id].m,o);again();top_();body()},
   async start(id){const o=S.list[id]&&{...S.list[id]};if(o){put(o.m,'W')}else await putId(id,'W',0);toast(name(S.list[id].m)+' izleniyor','Geri al',undo(id,o));body()},
   ep(id,v){const e=S.list[id],o={...e};e.p+=+v;e.at=Date.now();if(e.m.status==='FINISHED'&&e.m.episodes&&e.p>=e.m.episodes){e.s='C';toast(name(e.m)+' bitti, nasıldı?','Puan ver',()=>open_(id,'gen'))}else toast(e.p+'. bölüm işaretlendi','Geri al',undo(id,o));save();body()},
   rate(id,v){const e=S.list[id];e.r=e.r===+v?undefined:+v;save();again();body()},
@@ -540,7 +641,8 @@ $('#top').addEventListener('input',e=>{
   else if(id==='lq'){U.lq=value.trim();body()}
   else{U[id]=type==='checkbox'?checked:value;load()}
 });
-$('#dlg').addEventListener('close',()=>document.body.append($('#toast')));
+$('#dlg').addEventListener('close',()=>{back=[];document.body.append($('#toast'))});
+$('#dlg').addEventListener('change',e=>{if(e.target.id==='sa'){U.sa=e.target.value;again();void simAges()}});
 $('#file').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   try{
@@ -556,10 +658,10 @@ function go(){
   $('#toast').hidden=true;scrollTo(0,0);top_();load();
 }
 addEventListener('hashchange',go);
-if(!all().length)S.v=2;
+if(!all().length)S.v=VER;
 head();go();
-// Eski sürümün kayıtlarında film ve yan hikâye bağları yok, bir kez tazele
-if(S.v!==2)refresh().then(()=>U.tab==='listem'&&body(),()=>{});
+// Eski sürümün kayıtlarında yeni alanlar (seri bağları, idMal) yok, bir kez tazele
+if(S.v!==VER)refresh().then(()=>U.tab==='listem'&&body(),()=>{});
 }
 </script>
 </body>
