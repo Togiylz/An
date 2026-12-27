@@ -97,6 +97,7 @@ dialog::backdrop{background:#061522b3}
 /* ---------- Kayıt ----------
    list[id] = {m: anime bilgisi, s: W izliyorum | C izledim | P izleyeceğim | D bıraktım,
                p: izlenen bölüm, r: 2 sevdim | 1 idare eder | 0 sevmedim, end: elle düzeltme, at: tarih} */
+const BUILD='2026-12-28.1'; // her yayında değiştir: açık uygulamalar yeni sürümü buradan anlar
 const KEY='anime-takip.v1',VER=3;
 let S={list:{},skip:[],en:true,ref:0};
 try{S={...S,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
@@ -385,7 +386,7 @@ function viewList(){
   };
   const gs=S.grp===false||U.ls==='W'?x.map(e=>[e]):groups(x);
   return(x.length?`<div class="list">${gs.map(g=>g.length>1?many(g):one(g[0])).join('')}</div>`:`<p>${q?'Eşleşen anime yok.':'Burada henüz anime yok.'}</p>`)
-  +`<section><h2>Yedek ve ayarlar</h2><p class="dim" style="margin-bottom:12px">Listen yalnızca bu tarayıcıda durur. Tarayıcı verisini silersen gider, arada yedek al.</p><div class="row"><button class="b" data-a="exp">Yedek indir</button><button class="b" data-a="imp">Yedek yükle</button><button class="b" data-a="lang">Adlar: ${S.en?'İngilizce':'Japonca'}</button><button class="b" data-a="tgrp">Seriler: ${S.grp===false?'ayrı ayrı':'gruplu'}</button></div></section>`;
+  +`<section><h2>Yedek ve ayarlar</h2><p class="dim" style="margin-bottom:12px">Listen yalnızca bu tarayıcıda durur. Tarayıcı verisini silersen gider, arada yedek al.</p><div class="row"><button class="b" data-a="exp">Yedek indir</button><button class="b" data-a="imp">Yedek yükle</button><button class="b" data-a="lang">Adlar: ${S.en?'İngilizce':'Japonca'}</button><button class="b" data-a="tgrp">Seriler: ${S.grp===false?'ayrı ayrı':'gruplu'}</button><button class="b" data-a="upd">Güncellemeyi denetle</button></div><p class="dim" style="margin-top:12px">Sürüm ${BUILD}</p></section>`;
 }
 function viewRec(){
   const t=taste(),[a,b]=(U.oy||'0-9999').split('-').map(Number),sk=new Set(S.skip);
@@ -607,6 +608,7 @@ const act={
     again();top_();body();toast(n+' yapım işaretlendi','Geri al',()=>{S.list=old;save();again();top_();body()});
   },
   grate(id,v){const g=groups(all().filter(e=>e.s==='C')).find(g=>g.some(e=>e.m.id===id)),on=g.every(e=>e.r===+v);for(const e of g)e.r=on?undefined:+v;save();body()},
+  async upd(){if(!await update())toast('En son sürümdesin')},
   tgrp(){S.grp=S.grp===false;save();body()},
   async set(id,v){const o=S.list[id]&&{...S.list[id]},m=o?.m||REG.get(id);if(m)put(m,v);else await putId(id,v);added(S.list[id].m,o);again();top_();body()},
   async start(id){const o=S.list[id]&&{...S.list[id]};if(o){put(o.m,'W')}else await putId(id,'W',0);toast(name(S.list[id].m)+' izleniyor','Geri al',undo(id,o));body()},
@@ -658,6 +660,22 @@ function go(){
   $('#toast').hidden=true;scrollTo(0,0);top_();load();
 }
 addEventListener('hashchange',go);
+/* ---------- Kendini güncelleme ----------
+   Tarayıcı eski sayfayı önbellekten açabiliyor; sunucudakiyle karşılaştır, farklıysa önbelleği tazeleyip yeniden yükle */
+let chk=0;
+async function update(auto){
+  if(auto&&Date.now()-chk<12e4)return;
+  chk=Date.now();
+  const r=await fetch(location.pathname,{cache:'reload'});if(!r.ok)throw Error('HTTP '+r.status);
+  const b=/const BUILD='([^']+)'/.exec(await r.text())?.[1];
+  if(!b||b===BUILD)return false;
+  let tried=null;try{tried=sessionStorage.getItem('surum');sessionStorage.setItem('surum',b)}catch{tried=b}
+  if(tried!==b&&!$('#dlg').open&&!U.q)location.reload();else toast('Yeni sürüm hazır','Yenile',()=>location.reload());
+  return true;
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)update(true).catch(()=>{})});
+update(true).catch(()=>{});
+
 if(!all().length)S.v=VER;
 head();go();
 // Eski sürümün kayıtlarında yeni alanlar (seri bağları, idMal) yok, bir kez tazele
