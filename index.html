@@ -61,7 +61,13 @@ dialog{border:0;padding:0;margin:auto auto 0;width:min(100%,620px);max-width:non
 dialog::backdrop{background:#061522b3}
 .sh{padding:20px 18px calc(24px + env(safe-area-inset-bottom,0px));display:grid;gap:18px}
 .hd{display:grid;grid-template-columns:104px minmax(0,1fr);gap:14px}.hd>div{display:grid;gap:6px;align-content:start}
-.sh h3{margin-bottom:8px}.step{display:flex;align-items:center;gap:12px}.step b{font-size:20px}.sh a{color:var(--red);font-weight:700}
+.sh h3{margin-bottom:8px}
+.tabs{display:flex;border-bottom:2px solid var(--line)}.tabs button{flex:1;min-height:46px;border:0;border-bottom:4px solid transparent;margin-bottom:-2px;background:none;font-weight:700;color:var(--dim)}.tabs [aria-pressed=true]{color:var(--red);border-color:var(--red)}
+.pane{display:grid;gap:18px;min-height:40vh;align-content:start}.gh{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px}.sh .gh h3{margin:0;font-size:18px}
+.sr{display:flex;align-items:center;gap:8px;border-bottom:2px solid var(--line)}.sr.me{background:var(--soft)}.so{flex:1;display:grid;grid-template-columns:48px minmax(0,1fr);gap:12px;align-items:center;padding:8px 4px;border:0;background:none;text-align:left}.so .pic{border-radius:8px}.so>span:last-child{display:grid;gap:1px}.so b{line-height:1.25}
+.tick{flex:none;width:46px;height:46px;margin-right:4px;border-radius:50%;border:2px solid var(--line);background:none;display:grid;place-items:center}.tick svg,.ep svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;color:transparent}.tick[aria-pressed=true]{background:var(--red);border-color:var(--red)}.tick[aria-pressed=true] svg{color:var(--onred)}
+.ep{display:grid;grid-template-columns:44px minmax(0,1fr) 24px;gap:10px;align-items:center;width:100%;min-height:52px;padding:7px 8px;margin-top:-18px;border:0;border-bottom:2px solid var(--line);background:none;text-align:left}.ep:first-of-type{margin-top:0}.ep i{font-style:normal;font-weight:800;font-size:18px;text-align:center;color:var(--dim)}.ep>span{display:grid}.ep b{line-height:1.3}.ep[aria-pressed=true] svg,.ep[aria-pressed=true] i,.nx i{color:var(--red)}.nx{background:var(--soft)}.ep:disabled{opacity:.62;cursor:default}
+.x{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom,0px))}dialog #toast{bottom:calc(74px + env(safe-area-inset-bottom,0px))}.sh a{color:var(--red);font-weight:700}
 #toast{position:fixed;z-index:9;left:50%;translate:-50% 0;bottom:calc(76px + env(safe-area-inset-bottom,0px));width:max-content;max-width:calc(100% - 24px);display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;background:var(--ink);color:var(--bg);border-radius:18px;padding:10px 14px;font-size:15px;font-weight:700}
 #toast[hidden]{display:none}#toast button{min-height:44px;border:0;border-radius:14px;padding:6px 12px;background:var(--red);color:var(--onred);font-weight:700}
 </style>
@@ -125,8 +131,12 @@ async function gql(query,variables={}){
   if(!j?.data||j.errors)throw Error(j?.errors?.[0]?.message||'HTTP '+r.status);
   cache.set(k,{t:Date.now(),d:j.data});return j.data;
 }
-const slim=m=>({...m,tags:(m.tags||[]).filter(t=>t.rank>=60).slice(0,10),
-  relations:{edges:(m.relations?.edges||[]).filter(e=>/^(SEQUEL|PREQUEL|SOURCE|ADAPTATION)$/.test(e.relationType))}});
+// Seriyi WALK bağlarıyla gez; LEAF bağları göster ama onlardan öteye gitme (Fate gibi evrenler dağılmasın)
+const WALK=/^(SEQUEL|PREQUEL|PARENT|SIDE_STORY)$/,LEAF=/^(SUMMARY|COMPILATION|SPIN_OFF|ALTERNATIVE)$/;
+const REG=new Map();
+const slim=m=>{const x=trim(m);REG.set(x.id,x);return x};
+const trim=m=>({...m,tags:(m.tags||[]).filter(t=>t.rank>=60).slice(0,10),
+  relations:{edges:(m.relations?.edges||[]).filter(e=>/^(SOURCE|ADAPTATION)$/.test(e.relationType)||WALK.test(e.relationType)||LEAF.test(e.relationType))}});
 const page=async(args,n=1,v={},decl='')=>{
   const d=await gql(`query${decl}{Page(page:${n},perPage:50){pageInfo{hasNextPage} media(type:ANIME,isAdult:false,${args}){${F}}}}`,v);
   return{items:d.Page.media.map(slim),more:d.Page.pageInfo.hasNextPage};
@@ -177,10 +187,61 @@ async function chain(id){
   return n;
 }
 async function refresh(force){
-  if(!all().length||!force&&Date.now()-S.ref<36e5)return;
+  if(!all().length||!force&&S.v===2&&Date.now()-S.ref<36e5)return;
   if(force)cache.clear();
   for(const m of await byIds(all().map(e=>e.m.id)))if(S.list[m.id])S.list[m.id].m=m;
-  S.ref=Date.now();save();
+  S.ref=Date.now();S.v=2;save();
+}
+
+/* ---------- Seri: sezonlar, filmler, OVA'lar ---------- */
+const kin=m=>m.relations.edges.filter(e=>e.node.type==='ANIME'&&e.node.format!=='MUSIC'&&(WALK.test(e.relationType)||LEAF.test(e.relationType)));
+const SKEY='anime-takip.seri';let SER={};
+try{SER=JSON.parse(localStorage.getItem(SKEY)||'{}')}catch{}
+const kind=(m,c)=>c.side.includes(m.id)?'x':m.format==='MOVIE'?'f':/OVA|SPECIAL/.test(m.format)?'o':c.main.includes(m.id)?'s':'x';
+const GR=[['s','Sezonlar'],['f','Filmler'],['o','OVA ve özel bölümler'],['x','Yan hikâye, özet ve alternatifler']];
+async function series(m,alive){
+  let c=SER[m.id];
+  if(!c||Date.now()-c.t>6048e5){
+    if(S.v!==2)[m]=await byIds([m.id]);
+    const seen=new Set([m.id]),main=new Set,kid=new Set,side=new Set;let f=[m];
+    for(let i=0;f.length&&i<14&&seen.size<150;i++){
+      const nx=[];
+      for(const x of f)for(const{relationType:t,node:n}of kin(x)){
+        if(LEAF.test(t)){side.add(n.id);continue}
+        (t==='SIDE_STORY'?kid:main).add(n.id);
+        if(!seen.has(n.id)){seen.add(n.id);nx.push(n.id)}
+      }
+      if(!nx.length)break;
+      if(!alive())return null;
+      f=await byIds(nx);
+    }
+    if(!side.has(m.id)&&!kid.has(m.id))main.add(m.id);
+    for(const i of main)side.delete(i);
+    c={t:Date.now(),ids:[...new Set([...seen,...side])],main:[...main],side:[...side]};
+    for(const i of seen)if(!side.has(i))SER[i]=c;
+    SER[m.id]=c;
+    try{localStorage.setItem(SKEY,JSON.stringify(SER))}catch{}
+  }
+  const miss=c.ids.filter(i=>!REG.has(i)&&!S.list[i]);
+  if(miss.length)await byIds(miss);
+  const g={s:[],f:[],o:[],x:[]};
+  for(const i of c.ids){const x=REG.get(i)||S.list[i]?.m;if(x)g[kind(x,c)].push(x)}
+  for(const k in g)g[k].sort((a,b)=>(num(a.startDate)||1e9)-(num(b.startDate)||1e9));
+  return g;
+}
+// Listemdekileri seriye göre topla
+function groups(list){
+  const up={},root=i=>up[i]===undefined||up[i]===i?i:up[i]=root(up[i]);
+  for(const e of all())up[e.m.id]=e.m.id;
+  for(const e of all())for(const{relationType:t,node:n}of kin(e.m))if(up[n.id]!==undefined&&!/SPIN_OFF|ALTERNATIVE/.test(t))up[root(n.id)]=root(e.m.id);
+  const o=new Map;for(const e of list){const k=root(e.m.id);o.has(k)?o.get(k).push(e):o.set(k,[e])}
+  return[...o.values()].map(g=>g.sort((a,b)=>num(a.m.startDate)-num(b.m.startDate)));
+}
+function setEp(id,n){
+  const e=S.list[id];e.p=Math.max(0,Math.min(e.m.episodes||9999,n));e.at=Date.now();
+  const full=e.m.status==='FINISHED'&&e.m.episodes&&e.p>=e.m.episodes;
+  if(full)e.s='C';else if(e.s==='C'||e.s==='P'&&e.p)e.s='W';
+  save();return full;
 }
 
 /* ---------- Zevk profili ---------- */
@@ -266,8 +327,14 @@ function viewNew(){
 const airing=()=>extra.length?sec('Az önce çıkan popüler bölümler',extra.map(a=>item(a.media,`<p class="hot">${a.episode}. bölüm ${ago(a.airingAt)}</p><p class="dim">${a.media.genres.slice(0,3).map(g=>G[g]||g).join(', ')}</p>`,S.list[a.media.id]?`<span class="hot">${ST[S.list[a.media.id].s]}</span>`:btn('start',a.media.id,'W','İzlemeye başla'))).join('')):'';
 function viewList(){
   const q=U.lq.toLocaleLowerCase('tr'),x=all().filter(e=>e.s===U.ls&&(!q||(e.m.title.romaji+' '+e.m.title.english).toLocaleLowerCase('tr').includes(q))).sort((a,b)=>b.at-a.at);
-  return(x.length?`<div class="list">${x.map(e=>item(e.m,`<p class="dim">${meta(e.m)}</p>${e.s==='W'?`<p class="dim">${e.p} / ${e.m.episodes||'?'} izlendi</p>`:''}`,e.s==='W'?(left(e)?btn('ep',e.m.id,1,`${e.p+1}. bölümü izledim`,1):'<span class="dim">Güncelsin</span>'):e.s==='P'?btn('start',e.m.id,'W','İzlemeye başla',1):rate(e))).join('')}</div>`:`<p>${q?'Eşleşen anime yok.':'Burada henüz anime yok.'}</p>`)
-  +`<section><h2>Yedek ve ayarlar</h2><p class="dim" style="margin-bottom:12px">Listen yalnızca bu tarayıcıda durur. Tarayıcı verisini silersen gider, arada yedek al.</p><div class="row"><button class="b" data-a="exp">Yedek indir</button><button class="b" data-a="imp">Yedek yükle</button><button class="b" data-a="lang">Adlar: ${S.en?'İngilizce':'Japonca'}</button></div></section>`;
+  const one=e=>item(e.m,`<p class="dim">${meta(e.m)}</p>${e.s==='W'?`<p class="dim">${e.p} / ${e.m.episodes||'?'} izlendi</p>`:''}`,e.s==='W'?(left(e)?btn('ep',e.m.id,1,`${e.p+1}. bölümü izledim`,1):'<span class="dim">Güncelsin</span>'):e.s==='P'?btn('start',e.m.id,'W','İzlemeye başla',1):rate(e));
+  const many=g=>{
+    const f=g.filter(e=>e.m.format==='MOVIE').length,o=g.filter(e=>/OVA|SPECIAL/.test(e.m.format)).length,n=g.length-f-o,m=g[0].m;
+    return item(m,`<p class="dim">${[n&&n+' sezon',f&&f+' film',o&&o+' OVA/özel'].filter(Boolean).join(', ')}</p>`,(U.ls==='C'?RT.map(([v,t])=>`<button class="b" data-a="grate" data-id="${+m.id}" data-v="${v}" aria-pressed="${g.every(e=>e.r===v)}">${t}</button>`).join(''):'')+btn('grp',m.id,'','Seriyi aç'));
+  };
+  const gs=S.grp===false||U.ls==='W'?x.map(e=>[e]):groups(x);
+  return(x.length?`<div class="list">${gs.map(g=>g.length>1?many(g):one(g[0])).join('')}</div>`:`<p>${q?'Eşleşen anime yok.':'Burada henüz anime yok.'}</p>`)
+  +`<section><h2>Yedek ve ayarlar</h2><p class="dim" style="margin-bottom:12px">Listen yalnızca bu tarayıcıda durur. Tarayıcı verisini silersen gider, arada yedek al.</p><div class="row"><button class="b" data-a="exp">Yedek indir</button><button class="b" data-a="imp">Yedek yükle</button><button class="b" data-a="lang">Adlar: ${S.en?'İngilizce':'Japonca'}</button><button class="b" data-a="tgrp">Seriler: ${S.grp===false?'ayrı ayrı':'gruplu'}</button></div></section>`;
 }
 function viewRec(){
   const t=taste(),[a,b]=(U.oy||'0-9999').split('-').map(Number),sk=new Set(S.skip);
@@ -322,35 +389,83 @@ async function recs(n){
 }
 
 /* ---------- Ayrıntı ---------- */
-let cur=null;
-function sheet(m,x){
-  cur=m;const e=S.list[m.id],s=story(m),seas=rel(m,'SEQUEL').length+rel(m,'PREQUEL').length;
-  $('#dlg').innerHTML=`<div class="sh"><div class="hd"><div class="pic">${img(m.coverImage?.large)}</div><div><h2>${esc(name(m))}</h2><p class="dim">${meta(m)}</p><p class="dim">${m.genres.map(g=>esc(G[g]||g)).join(', ')}</p><p><b>${badge(s.k)}</b><br><span class="dim">${esc(s.w)}</span></p></div></div>
-  <div><h3>Durum</h3><div class="row">${Object.entries(ST).map(([k,t])=>`<button class="b" data-a="sset" data-v="${k}" aria-pressed="${e?.s===k}">${t}</button>`).join('')}</div></div>
-  ${e?`<div><h3>Kaçıncı bölümdesin?</h3><div class="step"><button class="b" data-a="sep" data-v="-1" aria-label="Bir azalt">−</button><b>${e.p}${m.episodes?' / '+m.episodes:''}</b><button class="b" data-a="sep" data-v="1" aria-label="Bir artır">+</button></div></div>
-  <div><h3>Nasıldı?</h3><div class="row">${rate(e)}</div></div>
+let cur=null,dt_='gen',sg={},rng=null;
+const info={};
+const mark=m=>{const e=S.list[m.id];return e?(e.s==='W'?`İzliyorum, ${e.p}${m.episodes?' / '+m.episodes:''}`:ST[e.s]):m.status==='NOT_YET_RELEASED'?'Duyuruldu':m.status==='RELEASING'?'Yayında':''};
+function vSer(m){
+  const g=sg[m.id];
+  if(g==='err')return'<p>Seri bilgisi alınamadı.</p><button class="b" data-a="tab" data-v="ser">Tekrar dene</button>';
+  if(!g)return'<p class="dim">Sezonlar ve filmler yükleniyor…</p>';
+  return GR.filter(([k])=>g[k].length).map(([k,t])=>{
+    const can=g[k].filter(x=>/FINISHED|RELEASING/.test(x.status)&&!/[CW]/.test(S.list[x.id]?.s));
+    return`<div><div class="gh"><h3>${t} <span class="dim">${g[k].length}</span></h3>${can.length>1&&k!=='x'?`<button class="b" data-a="sall" data-v="${k}">Hepsini izledim</button>`:''}</div>${g[k].map(x=>{
+      const e=S.list[x.id],c=e?.s==='C';
+      return`<div class="sr${x.id===m.id?' me':''}"><button class="so" data-a="sopen" data-id="${+x.id}"><span class="pic">${img(x.coverImage?.large)}</span><span><b>${esc(name(x))}</b><span class="dim">${[x.startDate?.year,x.format==='MOVIE'?'Film':x.episodes&&x.episodes+' bölüm'].filter(Boolean).join(' · ')}</span>${mark(x)?`<span class="hot">${mark(x)}</span>`:''}</span></button>${/FINISHED|RELEASING/.test(x.status)?`<button class="tick" data-a="smark" data-id="${+x.id}" aria-pressed="${c}" aria-label="${esc(name(x))}, izledim"><svg viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg></button>`:''}</div>`}).join('')}</div>`}).join('');
+}
+function vEp(m,x){
+  const p=S.list[m.id]?.p||0,o=out(m),tot=Math.max(m.episodes||0,o,m.nextAiringEpisode?.episode||0);
+  if(!tot)return'<p>Bölüm bilgisi henüz yok.</p>';
+  const N=50,pg=Math.ceil(tot/N),k=Math.min(pg-1,rng??Math.floor(Math.min(p,tot-1)/N));
+  let h=`<div class="gh"><h3>${p} / ${m.episodes||'?'} izlendi</h3>${o>p?`<button class="b" data-a="eset" data-v="${o}">Hepsini izledim</button>`:''}</div><p class="dim">Dokunduğun bölüme kadar hepsi izlenmiş sayılır.</p>`;
+  if(pg>1)h+=`<div class="chips">${Array.from({length:pg},(_,i)=>`<button class="b" data-a="rng" data-v="${i}" aria-pressed="${i===k}">${i*N+1}-${Math.min(tot,i*N+N)}</button>`).join('')}</div>`;
+  for(let n=k*N+1;n<=Math.min(tot,k*N+N);n++){
+    const air=x?.air?.[n]||(m.nextAiringEpisode?.episode===n?m.nextAiringEpisode.airingAt:0),soon=n>o;
+    h+=`<button class="ep${n===p+1&&!soon?' nx':''}" data-a="eset" data-v="${n}" aria-pressed="${n<=p}"${soon?' disabled':''}><i>${n}</i><span><b>${esc(x?.ttl?.[n]||n+'. bölüm')}</b>${air?`<span class="dim">${soon?ago(air)+', '+when(air):new Date(air*1e3).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'})}</span>`:soon?'<span class="dim">Henüz çıkmadı</span>':''}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg></button>`;
+  }
+  return h;
+}
+const vGen=(m,x,e)=>`${e?`<div><h3>Nasıldı?</h3><div class="row">${rate(e)}</div></div>
   <div><h3>Hikâyesi bitti mi?</h3><div class="row">${[['','Otomatik'],['yes','Bitti'],['no','Bitmedi']].map(([k,t])=>`<button class="b" data-a="send" data-v="${k}" aria-pressed="${(e.end||'')===k}">${t}</button>`).join('')}</div></div>`:''}
-  ${seas?`<button class="b" data-a="chain" data-id="${+m.id}">Tüm sezonlarını izledim</button>`:''}
   ${x?.links?.length?`<div><h3>Resmî yayınlar</h3><p>${x.links.map(l=>`<a href="${url(l.url)}" target="_blank" rel="noopener">${esc(l.site)}</a>`).join(', ')}</p></div>`:''}
   ${x?.desc?`<div><h3>Konusu (İngilizce)</h3><p>${esc(x.desc)}</p></div>`:''}
-  <div class="row"><a class="b" style="text-decoration:none;display:grid;place-items:center" href="https://anilist.co/anime/${+m.id}" target="_blank" rel="noopener">AniList sayfası</a>${e?'<button class="b" data-a="del">Listemden çıkar</button>':''}<button class="b p" data-a="close">Kapat</button></div></div>`;
+  <div class="row"><a class="b" style="text-decoration:none;display:grid;place-items:center" href="https://anilist.co/anime/${+m.id}" target="_blank" rel="noopener">AniList sayfası</a>${e?'<button class="b" data-a="del">Listemden çıkar</button>':''}</div>`;
+function sheet(m){
+  const same=cur?.id===m.id&&$('#dlg').open,y=$('#dlg').scrollTop,cx=$('#dlg .chips')?.scrollLeft;
+  cur=m;document.body.append($('#toast'));const e=S.list[m.id],s=story(m),x=info[m.id];
+  const tabs=[kin(m).length||S.v!==2?['ser','Seri']:0,m.format!=='MOVIE'?['ep','Bölümler']:0,['gen','Ayrıntı']].filter(Boolean);
+  if(!tabs.some(t=>t[0]===dt_))dt_=tabs[0][0];
+  $('#dlg').innerHTML=`<div class="sh"><div class="hd"><div class="pic">${img(m.coverImage?.large)}</div><div><h2>${esc(name(m))}</h2><p class="dim">${meta(m)}</p><p class="dim">${m.genres.map(g=>esc(G[g]||g)).join(', ')}</p><p><b>${badge(s.k)}</b><br><span class="dim">${esc(s.w)}</span></p></div></div>
+  <div class="row">${Object.entries(ST).map(([k,t])=>`<button class="b" data-a="sset" data-v="${k}" aria-pressed="${e?.s===k}">${t}</button>`).join('')}</div>
+  <div class="tabs">${tabs.map(([k,t])=>`<button data-a="tab" data-v="${k}" aria-pressed="${dt_===k}">${t}</button>`).join('')}</div>
+  <div class="pane">${dt_==='ser'?vSer(m):dt_==='ep'?vEp(m,x):vGen(m,x,e)}</div>
+  <button class="b p x" data-a="close">Kapat</button></div>`;
   if(!$('#dlg').open)$('#dlg').showModal();
+  if(!$('#toast').hidden)$('#dlg').append($('#toast'));
+  $('#dlg').scrollTop=same?y:0;if(same&&cx&&$('#dlg .chips'))$('#dlg .chips').scrollLeft=cx;
 }
-let info={};
-async function open_(id){
-  let m=S.list[id]?.m||V.items.find(x=>x.id===id);
+const again=()=>{if(cur&&$('#dlg').open)sheet(S.list[cur.id]?.m||cur)};
+async function fill(){
+  const m=cur,id=m.id,on=()=>cur?.id===id&&$('#dlg').open;
+  if(dt_==='ser'&&(!sg[id]||sg[id]==='err')){
+    delete sg[id];again();
+    try{const g=await series(m,()=>on()&&dt_==='ser');if(g)sg[id]=g}catch(e){console.warn(e);sg[id]='err'}
+    if(on())again();
+  }
+  if(dt_!=='ser'&&!info[id]){
+    try{
+      const d=(await gql(`{Media(id:${+id}){description(asHtml:false) externalLinks{site url type} streamingEpisodes{title} airingSchedule(perPage:50){nodes{episode airingAt}}}}`)).Media;
+      info[id]={desc:(d.description||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim(),links:(d.externalLinks||[]).filter(l=>l.type==='STREAMING'&&url(l.url)),ttl:titles(d.streamingEpisodes,m),air:Object.fromEntries((d.airingSchedule?.nodes||[]).map(a=>[a.episode,a.airingAt]))};
+      if(on())again();
+    }catch(e){console.warn(e)}
+  }
+}
+// "Episode 14 - Ad" biçimi; bazı sezonlar 1'den değil önceki sezonun devamından numaralanıyor
+function titles(a,m){
+  const t=(a||[]).map(x=>/^(?:Episode|Ep\.?)\s*(\d+)\s*[-–:]\s*(.+)$/i.exec(x.title||'')).filter(Boolean).map(x=>[+x[1],x[2].trim()]);
+  if(!t.length)return{};
+  const lo=Math.min(...t.map(x=>x[0])),hi=Math.max(...t.map(x=>x[0])),max=m.episodes||out(m);let off=0;
+  if(max&&hi>max){if(hi-lo+1!==max)return{};off=lo-1}
+  return Object.fromEntries(t.map(([n,x])=>[n-off,x]));
+}
+async function open_(id,tab){
+  let m=S.list[id]?.m||REG.get(id);
   if(!m)[m]=await byIds([id]);
   if(!m)return;
-  info[id]||={};sheet(m,info[id]);
-  if(!info[id].ok)try{
-    const d=await gql(`{Media(id:${+id}){description(asHtml:false) externalLinks{site url type}}}`);
-    info[id]={ok:1,desc:(d.Media.description||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim(),links:(d.Media.externalLinks||[]).filter(l=>l.type==='STREAMING'&&url(l.url))};
-    if(cur?.id===id&&$('#dlg').open)sheet(m,info[id]);
-  }catch{}
+  dt_=tab||(kin(m).length?'ser':'ep');rng=null;sheet(m);await fill();
 }
 let tt;
 function toast(t,label,fn){
-  const b=$('#toast');clearTimeout(tt);b.textContent=t;b.hidden=false;
+  const b=$('#toast');clearTimeout(tt);($('#dlg').open?$('#dlg'):document.body).append(b);b.textContent=t;b.hidden=false;
   if(label){const k=document.createElement('button');k.textContent=label;k.onclick=()=>{b.hidden=true;fn()};b.append(k)}
   tt=setTimeout(()=>b.hidden=true,label?7000:3000);
 }
@@ -369,18 +484,38 @@ const act={
     if(o){delete S.list[id];save();toast(name(m)+' çıkarıldı','Geri al',undo(id,o))}else{put(m,'C');added(m)}
     const c=$(`[data-c="${id}"]`),e=S.list[id];c.className='card'+(e?' on s-'+e.s:'');c.firstChild.setAttribute('aria-pressed',!!e);
   },
-  open:id=>open_(id),
-  async set(id,v){const o=S.list[id]&&{...S.list[id]},m=o?.m||V.items.find(x=>x.id===id);if(m)put(m,v);else await putId(id,v);added(S.list[id].m,o);body()},
+  open:id=>void open_(id).catch(e=>toast('Açılamadı: '+e.message)),
+  grp:id=>void open_(id,'ser'),
+  sopen:id=>void open_(id,(S.list[id]?.m||REG.get(id))?.format==='MOVIE'?'gen':'ep'),
+  tab(_,v){dt_=v;again();void fill()},
+  rng(_,v){rng=+v;again()},
+  eset(_,v){
+    const id=cur.id,old=S.list[id]&&{...S.list[id]};let n=+v;
+    if(!old){put(cur,'W');S.list[id].p=0}else if(old.p===n)n--;
+    const full=setEp(id,n);again();top_();body();
+    toast(full?'Bitti, nasıldı?':n?n+'. bölüme kadar izlendi':'Bölüm işareti kaldırıldı',full?'Puan ver':'Geri al',full?()=>open_(id,'gen'):()=>{undo(id,old)();again()});
+  },
+  smark(id){
+    const old=S.list[id]&&{...S.list[id]},m=old?.m||REG.get(id);
+    if(old?.s==='C')delete S.list[id];else put(m,'C');save();again();top_();body();
+    toast(name(m)+(S.list[id]?' izlendi':' çıkarıldı'),'Geri al',()=>{undo(id,old)();again()});
+  },
+  sall(_,k){
+    const old={...S.list};let n=0;
+    for(const x of sg[cur.id][k])if(/FINISHED|RELEASING/.test(x.status)&&!/[CW]/.test(S.list[x.id]?.s)){put(x,'C');n++}
+    again();top_();body();toast(n+' yapım işaretlendi','Geri al',()=>{S.list=old;save();again();top_();body()});
+  },
+  grate(id,v){const g=groups(all().filter(e=>e.s==='C')).find(g=>g.some(e=>e.m.id===id)),on=g.every(e=>e.r===+v);for(const e of g)e.r=on?undefined:+v;save();body()},
+  tgrp(){S.grp=S.grp===false;save();body()},
+  async set(id,v){const o=S.list[id]&&{...S.list[id]},m=o?.m||REG.get(id);if(m)put(m,v);else await putId(id,v);added(S.list[id].m,o);body()},
   async start(id){const o=S.list[id]&&{...S.list[id]};if(o){put(o.m,'W')}else await putId(id,'W',0);toast(name(S.list[id].m)+' izleniyor','Geri al',undo(id,o));body()},
-  ep(id,v){const e=S.list[id],o={...e};e.p+=+v;e.at=Date.now();if(e.m.status==='FINISHED'&&e.m.episodes&&e.p>=e.m.episodes){e.s='C';toast(name(e.m)+' bitti, nasıldı?','Puan ver',()=>sheet(e.m,info[id]))}else toast(e.p+'. bölüm işaretlendi','Geri al',undo(id,o));save();body()},
-  rate(id,v){const e=S.list[id];e.r=e.r===+v?undefined:+v;save();if($('#dlg').open)sheet(e.m,info[id]);body()},
+  ep(id,v){const e=S.list[id],o={...e};e.p+=+v;e.at=Date.now();if(e.m.status==='FINISHED'&&e.m.episodes&&e.p>=e.m.episodes){e.s='C';toast(name(e.m)+' bitti, nasıldı?','Puan ver',()=>open_(id,'gen'))}else toast(e.p+'. bölüm işaretlendi','Geri al',undo(id,o));save();body()},
+  rate(id,v){const e=S.list[id];e.r=e.r===+v?undefined:+v;save();again();body()},
   skip(id){S.skip.push(id);save();body();toast('Gizlendi','Geri al',()=>{S.skip=S.skip.filter(x=>x!==id);save();body()})},
-  sset(_,v){put(cur,v);sheet(S.list[cur.id].m,info[cur.id]);body()},
-  sep(_,v){const e=S.list[cur.id];e.p=Math.max(0,Math.min(e.m.episodes||9999,e.p+ +v));e.at=Date.now();save();sheet(e.m,info[cur.id]);body()},
-  send(_,v){S.list[cur.id].end=v||undefined;save();sheet(cur,info[cur.id]);body()},
+  sset(_,v){put(cur,v);again();top_();body()},
+  send(_,v){S.list[cur.id].end=v||undefined;save();again();body()},
   del(){const id=cur.id,o=S.list[id];delete S.list[id];save();$('#dlg').close();body();toast('Çıkarıldı','Geri al',undo(id,o))},
   close(){$('#dlg').close()},
-  async chain(id){$('#dlg').close();if(!S.list[id])put(cur,'C');await seasons(id)},
   pop(_,v){U.pop=v;U.q='';top_();load()},ls(_,v){U.ls=v;top_();body()},bm(_,v){U.bm=v;top_();body()},
   og(_,v){U.og=U.og.includes(v)?U.og.filter(x=>x!==v):[...U.og,v];top_();load()},
   more:()=>load(true),again:()=>load(V.n>0),
@@ -405,12 +540,13 @@ $('#top').addEventListener('input',e=>{
   else if(id==='lq'){U.lq=value.trim();body()}
   else{U[id]=type==='checkbox'?checked:value;load()}
 });
+$('#dlg').addEventListener('close',()=>document.body.append($('#toast')));
 $('#file').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   try{
     const j=JSON.parse(await f.text()),L=j.list;
     if(!L||typeof L!=='object'||!Object.entries(L).every(([k,x])=>+k===x.m?.id&&x.m.title&&Array.isArray(x.m.genres)&&Array.isArray(x.m.relations?.edges)&&ST[x.s]&&Number.isFinite(x.p)))throw 0;
-    const old=S;S={list:L,skip:Array.isArray(j.skip)?j.skip.map(Number):[],en:j.en!==false,ref:0};save();top_();body();
+    const old=S;S={list:L,skip:Array.isArray(j.skip)?j.skip.map(Number):[],en:j.en!==false,grp:j.grp,ref:0};save();top_();body();refresh().then(body,()=>{});
     toast(`${all().length} anime yüklendi`,'Geri al',()=>{S=old;save();top_();body()});
   }catch{toast('Bu dosya geçerli bir yedek değil')}
 });
@@ -420,7 +556,10 @@ function go(){
   $('#toast').hidden=true;scrollTo(0,0);top_();load();
 }
 addEventListener('hashchange',go);
+if(!all().length)S.v=2;
 head();go();
+// Eski sürümün kayıtlarında film ve yan hikâye bağları yok, bir kez tazele
+if(S.v!==2)refresh().then(()=>U.tab==='listem'&&body(),()=>{});
 }
 </script>
 </body>
