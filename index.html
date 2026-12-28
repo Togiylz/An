@@ -51,6 +51,7 @@ nav i:empty{display:none}
 .card{position:relative}.q{position:absolute;top:4px;right:4px;width:44px;height:44px;padding:0;border:0;background:none;display:grid;place-items:center}.q svg{width:34px;height:34px;padding:7px;border-radius:50%;background:#fffffff0;color:#10222f;fill:none;stroke:currentColor;stroke-width:3.200;stroke-linecap:round;stroke-linejoin:round;box-shadow:0 1px 5px #0006}.q[data-v=C] .pl,.q[data-v=P] .ok,.q[aria-pressed=true] .pl{display:none}.q[aria-pressed=true] .ok{display:inline}.q[aria-pressed=true] svg{background:var(--red);color:var(--onred)}
 .strip{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;padding:4px;margin:-4px;scrollbar-width:none}.strip .card{flex:0 0 118px;scroll-snap-align:start;scroll-margin:4px;gap:0}.strip .nm span{-webkit-line-clamp:2}.strip p{line-height:1.35}
 .flt summary{min-height:44px;display:flex;align-items:center;gap:8px;font-weight:700;cursor:pointer;list-style:none}.flt summary::-webkit-details-marker{display:none}.flt summary::after{content:"";width:9px;height:9px;border:solid currentColor;border-width:0 3px 3px 0;rotate:45deg;translate:0 -3px}.flt[open] summary::after{rotate:225deg;translate:0 2px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.seg .b{padding:6px 4px;font-size:14px;line-height:1.2}
 .ln{border:0;background:none;padding:10px 0;color:var(--red);font-weight:700}.sh .st{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .nm{border:0;background:none;padding:4px 0;min-height:44px;text-align:left;font-weight:700;font-size:14px;line-height:1.25;display:grid;align-content:start}.nm span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:0 28px}
@@ -101,7 +102,7 @@ dialog::backdrop{background:#061522b3}
 /* ---------- Kayıt ----------
    list[id] = {m: anime bilgisi, s: W izliyorum | C izledim | P izleyeceğim | D bıraktım,
                p: izlenen bölüm, r: 2 sevdim | 1 idare eder | 0 sevmedim, end: elle düzeltme, at: tarih} */
-const BUILD='2026-12-28.2'; // her yayında değiştir: açık uygulamalar yeni sürümü buradan anlar
+const BUILD='2026-12-28.3'; // her yayında değiştir: açık uygulamalar yeni sürümü buradan anlar
 const KEY='anime-takip.v1',VER=3;
 let S={list:{},skip:[],en:true,ref:0},lost=false;
 try{const x=localStorage.getItem(KEY);lost=!x;S={...S,...JSON.parse(x||'{}')}}catch{lost=true}
@@ -351,7 +352,7 @@ function cos(t,v){let a=0,b=0,c=0;for(const k in v){a+=(t[k]||0)*v[k];c+=v[k]**2
 
 /* ---------- Ekran durumu ---------- */
 const U={tab:'',pop:'POPULARITY_DESC',q:'',ls:'W',lq:'',bm:'season',bn:false,fo:false,m1:0,m2:0,bs:'all',bg:'',bo:'END_DATE_DESC',ba:'',oa:'',sa:'',saging:false,og:[],oy:'',op:'0',of:'',oe:false,oo:'match'};
-let V={items:[],n:0,more:false,load:false,err:null},run=0,extra=[],fin=[];
+let V={items:[],n:0,more:false,load:false,err:null},run=0,extra=[],fin=[],soon=[];
 const opt=(a,v)=>a.map(([k,t])=>`<option value="${esc(k)}"${k===v?' selected':''}>${esc(t)}</option>`).join('');
 const press=(act,v,t,on)=>`<button class="b" data-a="${act}" data-v="${esc(v)}" aria-pressed="${on}">${esc(t)}</button>`;
 const genres=Object.entries(G);
@@ -361,7 +362,7 @@ function head(){
   $('#sum').textContent=!saveOk?'Kaydedilemedi: tarayıcı depolamaya izin vermiyor':e.length?`${c} izlendi, ${e.filter(x=>x.s==='W').length} izleniyor, ${e.filter(x=>x.s==='P').length} sırada`:'Listen bu cihazda saklanıyor';
   $('#badge').textContent=b||'';
 }
-const BO={season:'END_DATE_DESC',story:'SCORE_DESC'};
+const BO={season:'END_DATE_DESC',near:'FINAL',story:'SCORE_DESC'};
 const cnt=a=>{const n=a.filter(Boolean).length;return n?`Filtreler (${n} açık)`:'Filtreler'};
 const flt=a=>`<details class="flt"${U.fo?' open':''}><summary>${cnt(a)}</summary>`;
 function top_(){
@@ -371,14 +372,14 @@ function top_(){
     <div class="chips">${[['POPULARITY_DESC','En popüler'],['TRENDING_DESC','Şu an gündemde'],...genres].map(([k,n])=>press('pop',k,n,U.pop===k)).join('')}</div>`
   :t==='listem'?`<div class="chips">${Object.entries(ST).map(([k,n])=>press('ls',k,`${n} ${all().filter(e=>e.s===k).length}`,U.ls===k)).join('')}</div>
     <input type="search" id="lq" placeholder="Listemde ara" aria-label="Listemde ara" value="${esc(U.lq)}">`
-  :t==='bitenler'?`<div class="row">${press('bm','season','Sezonu bitenler',U.bm==='season')}${press('bm','story','Hikâyesi bitenler',U.bm==='story')}</div>
+  :t==='bitenler'?`<div class="seg">${press('bm','season','Sezonu biten',U.bm==='season')}${press('bm','near','Bitmek üzere',U.bm==='near')}${press('bm','story','Hikâyesi biten',U.bm==='story')}</div>
     ${flt([U.bs!=='all',U.bg,U.bo!==BO[U.bm],U.ba,U.bn])}
     <div class="f"><label>Nerede<select id="bs">${opt([['all','Tüm animeler'],['mine','Listemdekiler']],U.bs)}</select></label>
     <label>Tür<select id="bg">${opt([['','Hepsi'],...genres],U.bg)}</select></label>
-    <label>Sıralama<select id="bo">${opt([['SCORE_DESC','Beğenilme'],['POPULARITY_DESC','Popülerlik'],['END_DATE_DESC','En son biten']],U.bo)}</select></label>
+    <label>Sıralama<select id="bo">${opt([['SCORE_DESC','Beğenilme'],['POPULARITY_DESC','Popülerlik'],U.bm==='near'?['FINAL','Finali en yakın']:['END_DATE_DESC','En son biten']],U.bo)}</select></label>
     <label>Yaş sınırı<select id="ba">${opt(AO,U.ba)}</select></label></div>
     <label class="ck"><input type="checkbox" id="bn"${U.bn?' checked':''}>Yalnızca ilk sezonlar (öncesi olmayanlar)</label></details>
-    ${U.bm==='story'?'<p class="dim">Bu bir tahmin: devam sezonuna ve uyarlandığı eserin durumuna bakıyor. Yanlışsa animeyi açıp düzelt.</p>':''}`
+    ${U.bm==='near'?'<p class="dim">Finaline 3 ya da daha az bölüm kalanlar. Toplam bölüm sayısı açıklanmayanlar burada çıkmaz.</p>':U.bm==='story'?'<p class="dim">Bu bir tahmin: devam sezonuna ve uyarlandığı eserin durumuna bakıyor. Yanlışsa animeyi açıp düzelt.</p>':''}`
   :t==='oner'?`<h2>Bana öner</h2><div class="chips">${genres.map(([k,n])=>press('og',k,n,U.og.includes(k))).join('')}</div>
     ${flt([U.oo!=='match',U.oy,+U.op,U.of,U.oa,U.oe])}<div class="f"><label>Sıralama<select id="oo">${opt([['match','Zevkime göre'],['score','Beğenilme'],['pop','Popülerlik'],['new','En yeni']],U.oo)}</select></label>
     <label>Dönem<select id="oy">${opt([['','Hepsi'],['2025-2099','2025 ve sonrası'],['2020-2024','2020-2024'],['2010-2019','2010-2019'],['2000-2009','2000-2009'],['1900-1999','2000 öncesi']],U.oy)}</select></label>
@@ -399,6 +400,14 @@ const tile=(m,v,sub='')=>{const e=S.list[m.id];return`<div class="card${ribbon(e
 const strip=(k,t,h,more='')=>`<section><div class="gh"><h2>${t}</h2>${more}</div><div class="strip" data-k="${k}">${h}</div></section>`;
 const dayAgo=d=>{if(!d?.day)return null;const n=new Date;return Math.max(0,Math.round((new Date(n.getFullYear(),n.getMonth(),n.getDate())-new Date(d.year,d.month-1,d.day))/864e5))};
 const ended=m=>{const n=dayAgo(m.endDate);return n===null||n>45?(dt(m.endDate)?'Bitiş: '+dt(m.endDate):''):n?n===1?'Dün bitti':n+' gün önce bitti':'Bugün bitti'};
+// Finale kalan bölüm. Toplam sayı ya da sıradaki yayın bilinmiyorsa null
+const toGo=m=>{const a=m.nextAiringEpisode;if(m.status!=='RELEASING'||!m.episodes||!a)return null;return m.episodes-(a.episode-1)-(a.airingAt*1e3<Date.now()?1:0)};
+const finale=m=>m.nextAiringEpisode.airingAt+(m.episodes-m.nextAiringEpisode.episode)*604800; // haftalık yayın varsayımı
+const near=m=>{const k=toGo(m);return k!==null&&k>0&&k<=3};
+const byFinal=(a,b)=>finale(a)-finale(b);
+const dayTo=ts=>{const f=x=>{x=new Date(x);return new Date(x.getFullYear(),x.getMonth(),x.getDate())};return new Intl.RelativeTimeFormat('tr',{numeric:'auto'}).format(Math.round((f(ts*1e3)-f(Date.now()))/864e5),'day')};
+const goes=m=>{const k=toGo(m);return k===1?'Son bölüm '+dayTo(finale(m)):k+' bölüm kaldı'};
+const finDay=m=>'Final '+new Date(finale(m)*1e3).toLocaleDateString('tr-TR',{day:'numeric',month:'long'})+(toGo(m)>1?' civarı':'');
 const before=m=>{const p=rel(m,'PREQUEL');return!p.length?0:p.every(x=>S.list[x.id]?.s==='C')?1:2};
 const sec=(t,h)=>`<section><h2>${t}</h2><div class="list">${h}</div></section>`;
 const when=s=>new Date(s*1e3).toLocaleString('tr-TR',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
@@ -414,9 +423,11 @@ function body(){
   if(t==='listem')h=viewList();
   if(t==='bitenler'){
     let x=V.items;
-    if(U.bs==='mine')x=all().map(e=>e.m).filter(m=>!U.bg||m.genres.includes(U.bg)).sort(U.bo==='END_DATE_DESC'?(a,b)=>num(b.endDate)-num(a.endDate):U.bo==='SCORE_DESC'?(a,b)=>(b.averageScore||0)-(a.averageScore||0):(a,b)=>b.popularity-a.popularity);
-    x=x.filter(m=>ageOk(m,U.ba)&&(U.bm==='story'?story(m).k==='yes':m.status==='FINISHED')&&(!U.bn||!rel(m,'PREQUEL').length));
-    h=`<div class="list">${x.map(m=>{const s=story(m),e=S.list[m.id],b=before(m);return item(m,`<p class="hot">${[ended(m),b===1?'Önceki sezonunu izledin':b?'Önce: '+esc(name(rel(m,'PREQUEL')[0])):''].filter(Boolean).join('. ')}</p><p class="dim">${meta(m)}</p><p class="dim">${esc(s.w)}</p>`,e?`<span class="hot">${ST[e.s]}</span>`:btn('set',m.id,'P','Listeme al',1)+btn('set',m.id,'C','İzledim'))}).join('')}</div>`+(!x.length&&!V.load&&!V.err?`<p>${U.bs==='mine'?'Listende buna uyan anime yok.':'Bu sayfada uyan çıkmadı, biraz daha yükle.'}</p>`:'');
+    if(U.bs==='mine')x=all().map(e=>e.m).filter(m=>!U.bg||m.genres.includes(U.bg)).sort(U.bo==='FINAL'?()=>0:U.bo==='END_DATE_DESC'?(a,b)=>num(b.endDate)-num(a.endDate):U.bo==='SCORE_DESC'?(a,b)=>(b.averageScore||0)-(a.averageScore||0):(a,b)=>b.popularity-a.popularity);
+    x=x.filter(m=>ageOk(m,U.ba)&&(U.bm==='near'?near(m):U.bm==='story'?story(m).k==='yes':m.status==='FINISHED')&&(!U.bn||!rel(m,'PREQUEL').length));
+    if(U.bo==='FINAL')x.sort(byFinal);
+    const nr=U.bm==='near';
+    h=`<div class="list">${x.map(m=>{const s=story(m),e=S.list[m.id],b=before(m);return item(m,`<p class="hot">${[nr?goes(m)+(toGo(m)>1?', '+finDay(m).replace('F','f'):''):ended(m),b===1?'Önceki sezonunu izledin':b?'Önce: '+esc(name(rel(m,'PREQUEL')[0])):''].filter(Boolean).join('. ')}</p><p class="dim">${meta(m)}</p>${nr?'':`<p class="dim">${esc(s.w)}</p>`}`,e?`<span class="hot">${ST[e.s]}</span>`:btn('set',m.id,'P','Listeme al',1)+(nr?btn('start',m.id,'W','İzlemeye başla'):btn('set',m.id,'C','İzledim')))}).join('')}</div>`+(!x.length&&!V.load&&!V.err?`<p>${U.bs==='mine'?'Listende buna uyan anime yok.':U.bm==='near'?'Şu an buna uyan anime yok.':'Bu sayfada uyan çıkmadı, biraz daha yükle.'}</p>`:'');
   }
   if(t==='oner')h=viewRec();
   if(V.err)h+=fail();
@@ -430,9 +441,9 @@ function body(){
 const num=d=>(d?.year||0)*1e4+(d?.month||0)*100+(d?.day||0);
 
 function viewNew(){
-  if(!all().length)return`<div class="note"><h3>Önce birkaç anime seç</h3><p>İzlediklerini posterlerin köşesinden işaretle. Yeni bölümler ve yeni sezonlar burada çıkacak.</p><a class="b p" style="text-decoration:none;display:grid;place-items:center" href="#ekle">Anime seç</a></div>`+fresh()+airing();
+  if(!all().length)return`<div class="note"><h3>Önce birkaç anime seç</h3><p>İzlediklerini posterlerin köşesinden işaretle. Yeni bölümler ve yeni sezonlar burada çıkacak.</p><a class="b p" style="text-decoration:none;display:grid;place-items:center" href="#ekle">Anime seç</a></div>`+fresh()+ending()+airing();
   const w=all().filter(e=>e.s==='W'),n=w.filter(left).sort((a,b)=>b.at-a.at),seen=new Set;let h='';
-  h+=sec('Seni bekleyen bölümler',n.map(e=>item(e.m,`<p class="hot">${left(e)} bölüm birikti</p><p class="dim">Son izlediğin: ${e.p?e.p+'. bölüm':'henüz yok'}</p>`,btn('ep',e.m.id,1,`${e.p+1}. bölümü izledim`,1)+(left(e)>1?btn('ep',e.m.id,left(e),'Hepsini izledim'):''))).join('')||'<p class="dim">Hepsini izlemişsin, bekleyen bölüm yok.</p>')+fresh()+airing();
+  h+=sec('Seni bekleyen bölümler',n.map(e=>item(e.m,`<p class="hot">${left(e)} bölüm birikti</p><p class="dim">Son izlediğin: ${e.p?e.p+'. bölüm':'henüz yok'}</p>`,btn('ep',e.m.id,1,`${e.p+1}. bölümü izledim`,1)+(left(e)>1?btn('ep',e.m.id,left(e),'Hepsini izledim'):''))).join('')||'<p class="dim">Hepsini izlemişsin, bekleyen bölüm yok.</p>')+fresh()+ending()+airing();
   const sq=[];for(const e of all())if(e.s!=='D'&&e.r!==0)for(const x of rel(e.m,'SEQUEL'))if(!S.list[x.id]&&!S.skip.includes(x.id)&&x.status!=='CANCELLED'&&!seen.has(x.id)){seen.add(x.id);sq.push([x,e.m])}
   const o={RELEASING:0,FINISHED:1,NOT_YET_RELEASED:2};sq.sort((a,b)=>(o[a[0].status]??3)-(o[b[0].status]??3)||num(b[0].startDate)-num(a[0].startDate));
   if(sq.length)h+=sec('İzlediklerinin devamı',sq.slice(0,U.m1?60:4).map(([x,m])=>item(x,`<p class="hot">${x.status==='RELEASING'?'Şu an yayında':x.status==='FINISHED'?'Tamamı çıktı':'Duyuruldu'}${x.status!=='FINISHED'&&dt(x.startDate)?', '+dt(x.startDate):''}</p><p class="dim">${esc(name(m))} devamı</p>`,x.status==='NOT_YET_RELEASED'?btn('set',x.id,'P','Listeme al',1):btn('start',x.id,'W','İzlemeye başla',1)+btn('set',x.id,'C','İzledim')+btn('skip',x.id,'','Gizle'))).join(''))+(sq.length>4&&!U.m1?`<button class="b more" data-a="exp1">Kalan ${sq.length-4} devam sezonunu göster</button>`:'');
@@ -440,7 +451,8 @@ function viewNew(){
   if(up.length)h+=sec('Sıradaki yayınlar',up.slice(0,U.m2?99:4).map(e=>{const a=e.m.nextAiringEpisode;return item(e.m,`<p class="hot">${a.episode}. bölüm ${ago(a.airingAt)}</p><p class="dim">${when(a.airingAt)}</p>`)}).join(''))+'<p class="dim" style="margin-top:10px">Saatler Japonya yayınının senin saatine çevrilmiş hali. Türkçe altyazı daha geç gelebilir.</p>'+(up.length>4&&!U.m2?'<button class="b more" data-a="exp2">Tüm takvimi göster</button>':'');
   return h+`<p style="margin-top:28px"><button class="b" data-a="ref">Listemi şimdi güncelle</button></p>`;
 }
-const fresh=()=>fin.length?strip('fin','Yeni biten sezonlar',fin.map(m=>tile(m,'P',`<p class="hot">${ended(m)}</p><p class="dim">${[m.episodes&&m.episodes+' bölüm',['İlk sezon','Öncesini izledin','Devam sezonu'][before(m)]].filter(Boolean).join(', ')}</p>`)).join(''),'<button class="b" data-a="allfin">Tümü</button>'):'';
+const fresh=()=>fin.length?strip('fin','Yeni biten sezonlar',fin.map(m=>tile(m,'P',`<p class="hot">${ended(m)}</p><p class="dim">${[m.episodes&&m.episodes+' bölüm',['İlk sezon','Öncesini izledin','Devam sezonu'][before(m)]].filter(Boolean).join(', ')}</p>`)).join(''),'<button class="b" data-a="allfin" data-v="season">Tümü</button>'):'';
+const ending=()=>{const a=soon.map(m=>REG.get(m.id)||m).filter(near).sort(byFinal);return a.length?strip('soon','Bitmek üzere',a.slice(0,20).map(m=>tile(m,'P',`<p class="hot">${goes(m)}</p><p class="dim">${finDay(m)}</p><p class="dim">${['İlk sezon','Öncesini izledin','Devam sezonu'][before(m)]}</p>`)).join(''),'<button class="b" data-a="allfin" data-v="near">Tümü</button>'):''};
 const airing=()=>extra.length?strip('air','Az önce çıkan bölümler',extra.map(a=>tile(a.media,'P',`<p class="hot">${a.episode}. bölüm</p><p class="dim">${ago(a.airingAt)}</p>`)).join('')):'';
 function viewList(){
   const q=U.lq.toLocaleLowerCase('tr'),x=all().filter(e=>e.s===U.ls&&(!q||(e.m.title.romaji+' '+e.m.title.english).toLocaleLowerCase('tr').includes(q))).sort((a,b)=>b.at-a.at);
@@ -473,35 +485,45 @@ async function load(add,force){
   V=add?{...V,load:true,err:null}:{items:[],n:0,more:false,load:true,err:null};
   if(t==='listem'||t==='bitenler'&&U.bs==='mine')V.load=false;
   if(!V.load){body();if(t==='bitenler'&&U.ba)await fillAges(id,all().map(e=>e.m));return}
+  // Öner ve Bitmek üzere havuzunda yaşı bilinmeyenler olabilir, sonradan tamamla
+  const ages=()=>t==='oner'&&U.oa||t==='bitenler'&&U.bm==='near'&&U.ba?fillAges(id,V.items):null;
   let snap=null;
   if(!add&&k&&!force){
     snap=await db.get('v',k);if(!on())return;
     if(snap){
       for(const m of snap.items)if(!REG.has(m.id))REG.set(m.id,m);
-      if(t==='yeni'){extra=snap.extra||[];fin=(snap.fin||[]);for(const m of fin)if(!REG.has(m.id))REG.set(m.id,m)}
+      if(t==='yeni'){extra=snap.extra||[];fin=snap.fin||[];soon=snap.soon||[];for(const m of[...fin,...soon])if(!REG.has(m.id))REG.set(m.id,m)}
       V={items:snap.items,n:1,more:snap.more,load:false,err:null};body();
-      if(Date.now()-snap.t<FRESH[t]&&(t!=='yeni'||Date.now()-S.ref<36e5)){if(t==='oner'&&U.oa)await fillAges(id,V.items);return}
+      if(Date.now()-snap.t<FRESH[t]&&(t!=='yeni'||Date.now()-S.ref<36e5)){await ages();return}
     }
   }
   if(!snap)body();
   try{
     let r={items:[],more:false};
     if(t==='ekle')r=U.q?await page('search:$q,sort:[SEARCH_MATCH]',n,{q:U.q},'($q:String)'):await page(G[U.pop]?`genre_in:[${JSON.stringify(U.pop)}],sort:[POPULARITY_DESC]`:`sort:[${U.pop}]`,n);
-    if(t==='bitenler'){
+    if(t==='bitenler'&&U.bm==='near')r={items:await nearing(U.bg),more:false};
+    else if(t==='bitenler'){
       const q=`status:FINISHED,popularity_greater:${U.bo==='END_DATE_DESC'?3000:5000},format_in:[TV,TV_SHORT,ONA${U.bm==='season'&&U.bo==='END_DATE_DESC'?'':',MOVIE'}],sort:[${U.bo}]${U.bg?`,genre_in:[${JSON.stringify(U.bg)}]`:''}`;
       r=U.ba?await aged(q,n,U.ba,{sort:{SCORE_DESC:'score',POPULARITY_DESC:'members',END_DATE_DESC:'end_date'}[U.bo],status:'complete',genres:U.bg?[U.bg]:[]}):await page(q,n);
     }
     if(t==='yeni')await news(on,!snap);
     if(t==='oner')r=await recs(n);
     if(!on())return;
-    if(n===1&&k)db.put('v',k,{t:Date.now(),items:r.items,more:r.more,...(t==='yeni'?{extra,fin}:{})});
+    if(n===1&&k)db.put('v',k,{t:Date.now(),items:r.items,more:r.more,...(t==='yeni'?{extra,fin,soon}:{})});
     // Kullanıcı kaydırmaya başladıysa liste elinin altından kaymasın; tazesi bir dahaki açılışta gelir
     if(snap&&t!=='yeni'&&(scrollY>250||V.n>1||same(V.items,r.items)))return;
     const got=new Set(add?V.items.map(m=>m.id):[]);
     V={items:(add?V.items:[]).concat(r.items.filter(m=>!got.has(m.id))),n,more:r.more,load:false,err:null};
   }catch(e){if(!on())return;V=snap?{...V,old:snap.t}:{...V,load:false,err:e.message}}
   body();head();
-  if(t==='oner'&&U.oa)await fillAges(id,V.items);
+  await ages();
+}
+// Yayındakileri popülerliğe göre iki sayfa tara, finale yaklaşanları ayır; listendekiler popüler olmasa da girer
+async function nearing(g){
+  const q=`status:RELEASING,popularity_greater:3000,format_in:[TV,TV_SHORT,ONA],sort:[POPULARITY_DESC]${g?`,genre_in:[${JSON.stringify(g)}]`:''}`;
+  const a=await page(q),b=a.more?await page(q,2):{items:[]},o=new Map([...all().map(e=>e.m).filter(m=>!g||m.genres.includes(g)),...a.items,...b.items].map(m=>[m.id,m]));
+  const x=[...o.values()].filter(near);
+  return U.bo==='SCORE_DESC'?x.sort((p,q)=>(q.averageScore||0)-(p.averageScore||0)):U.bo==='POPULARITY_DESC'?x.sort((p,q)=>q.popularity-p.popularity):x.sort(byFinal);
 }
 const day=n=>{const d=new Date(Date.now()-n*864e5);return d.getFullYear()*1e4+(d.getMonth()+1)*100+d.getDate()};
 // Yeni ekranının üç kaynağı birlikte iner, gelen hemen görünür
@@ -510,11 +532,12 @@ async function news(on,first){
     refresh(),
     gql(`{Page(page:1,perPage:50){airingSchedules(airingAt_lesser:${Math.floor(Date.now()/6e5)*600},sort:[TIME_DESC]){episode airingAt media{id title{romaji english} genres popularity isAdult coverImage{large}}}}}`)
       .then(d=>{const seen=new Set;extra=d.Page.airingSchedules.filter(a=>!a.media.isAdult&&a.media.popularity>8000&&!seen.has(a.media.id)&&seen.add(a.media.id)).slice(0,15)}),
-    page(`status:FINISHED,endDate_greater:${day(60)},popularity_greater:3000,format_in:[TV,TV_SHORT,ONA],sort:[END_DATE_DESC]`).then(r=>{fin=r.items.slice(0,20)})
+    page(`status:FINISHED,endDate_greater:${day(60)},popularity_greater:3000,format_in:[TV,TV_SHORT,ONA],sort:[END_DATE_DESC]`).then(r=>{fin=r.items.slice(0,20)}),
+    nearing('').then(x=>{soon=x})
   ].map(p=>p.then(()=>{if(on()&&first)body()}));
   const bad=(await Promise.allSettled(jobs)).filter(x=>x.status==='rejected');
   if(bad.length)console.warn('Yeni',bad.map(x=>x.reason));
-  if(bad.length===jobs.length||bad.length>1&&!extra.length&&!fin.length)throw bad[0].reason;
+  if(bad.length===jobs.length||bad.length>1&&!extra.length&&!fin.length&&!soon.length)throw bad[0].reason;
 }
 async function fillAges(id,list){
   const on=()=>id===run;
@@ -722,7 +745,7 @@ const act={
   del(){const id=cur.id,o=S.list[id];delete S.list[id];save();$('#dlg').close();body();toast('Çıkarıldı','Geri al',undo(id,o))},
   close(){$('#dlg').close()},
   pop(_,v){U.pop=v;U.q='';top_();load()},ls(_,v){U.ls=v;top_();body()},bm(_,v){U.bm=v;U.bo=BO[v];top_();load()},
-  allfin(){U.bm='season';U.bo=BO.season;U.bs='all';U.bg=U.ba='';U.bn=false;location.hash='bitenler'},
+  allfin(_,v){U.bm=v;U.bo=BO[v];U.bs='all';U.bg=U.ba='';U.bn=false;location.hash='bitenler'},
   exp1(){U.m1=1;body()},exp2(){U.m2=1;body()},
   og(_,v){U.og=U.og.includes(v)?U.og.filter(x=>x!==v):[...U.og,v];top_();load()},
   more:()=>load(true),again:()=>load(V.n>0&&!V.old,true),
