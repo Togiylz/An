@@ -102,7 +102,7 @@ dialog::backdrop{background:#061522b3}
 /* ---------- Kayıt ----------
    list[id] = {m: anime bilgisi, s: W izliyorum | C izledim | P izleyeceğim | D bıraktım,
                p: izlenen bölüm, r: 2 sevdim | 1 idare eder | 0 sevmedim, end: elle düzeltme, at: tarih} */
-const BUILD='2026-12-28.3'; // her yayında değiştir: açık uygulamalar yeni sürümü buradan anlar
+const BUILD='2026-12-29.1'; // her yayında değiştir: açık uygulamalar yeni sürümü buradan anlar
 const KEY='anime-takip.v1',VER=3;
 let S={list:{},skip:[],en:true,ref:0},lost=false;
 try{const x=localStorage.getItem(KEY);lost=!x;S={...S,...JSON.parse(x||'{}')}}catch{lost=true}
@@ -351,7 +351,7 @@ function taste(){const t={};for(const e of all()){const w=weight(e),v=vec(e.m);f
 function cos(t,v){let a=0,b=0,c=0;for(const k in v){a+=(t[k]||0)*v[k];c+=v[k]**2}for(const k in t)b+=t[k]**2;return b&&c?a/Math.sqrt(b*c):0}
 
 /* ---------- Ekran durumu ---------- */
-const U={tab:'',pop:'POPULARITY_DESC',q:'',ls:'W',lq:'',bm:'season',bn:false,fo:false,m1:0,m2:0,bs:'all',bg:'',bo:'END_DATE_DESC',ba:'',oa:'',sa:'',saging:false,og:[],oy:'',op:'0',of:'',oe:false,oo:'match'};
+const U={tab:'',pop:'POPULARITY_DESC',q:'',ls:'W',lq:'',bm:'season',bn:false,fo:false,m1:0,m2:0,bs:'all',bg:'',bo:'END_DATE_DESC',ba:'',oa:'',sa:'',ss:'sim',saging:false,og:[],oy:'',op:'0',of:'',oe:false,oo:'match'};
 let V={items:[],n:0,more:false,load:false,err:null},run=0,extra=[],fin=[],soon=[];
 const opt=(a,v)=>a.map(([k,t])=>`<option value="${esc(k)}"${k===v?' selected':''}>${esc(t)}</option>`).join('');
 const press=(act,v,t,on)=>`<button class="b" data-a="${act}" data-v="${esc(v)}" aria-pressed="${on}">${esc(t)}</button>`;
@@ -594,10 +594,12 @@ function vSim(m){
   const a=sm[m.id];
   if(a==='err')return'<p>Benzer animeler alınamadı.</p><button class="b" data-a="tab" data-v="sim">Tekrar dene</button>';
   if(!a)return'<p class="dim">Benzerleri aranıyor…</p>';
+  const by={score:(p,q)=>(q.averageScore||0)-(p.averageScore||0),pop:(p,q)=>q.popularity-p.popularity,new:(p,q)=>num(q.startDate)-num(p.startDate)}[U.ss];
   const ok=a.filter(x=>ageOk(x,U.sa)),seen=x=>/[CD]/.test(S.list[x.id]?.s),
     row=x=>{const e=S.list[x.id],g=x.genres.filter(g=>m.genres.includes(g)).slice(0,3).map(g=>G[g]||g);return item(x,`<p class="dim">${meta(x)}</p>${g.length?`<p class="hot">Ortak: ${esc(g.join(', '))}</p>`:''}`,e?`<span class="hot">${ST[e.s]}</span>`:btn('set',x.id,'P','Listeme al',1)+btn('set',x.id,'C','İzledim'))};
+  if(by)ok.sort(by); // filter yeni dizi verdiği için benzerlik sırası a'da korunur
   const n=ok.filter(x=>!seen(x)),o=ok.filter(seen);
-  return`<div class="f"><label>Yaş sınırı<select id="sa">${opt(AO,U.sa)}</select></label></div>
+  return`<div class="f"><label>Sıralama<select id="ss">${opt([['sim','En benzer'],['score','Puan'],['pop','Popülerlik'],['new','En yeni']],U.ss)}</select></label><label>Yaş sınırı<select id="sa">${opt(AO,U.sa)}</select></label></div>
   <div>${n.map(row).join('')||(U.saging?'':'<p>Bu yaş sınırına uyan izlemediğin benzer anime yok.</p>')}${U.saging?'<p class="dim">Yaş bilgileri kontrol ediliyor…</p>':''}</div>${o.length?`<div><h3>Zaten izlediklerin</h3>${o.map(row).join('')}</div>`:''}`;
 }
 async function similar(m){
@@ -772,7 +774,7 @@ $('#top').addEventListener('input',e=>{
   else{U[id]=type==='checkbox'?checked:value;const d=$('#top .flt summary');if(d)d.textContent=cnt(U.tab==='oner'?[U.oo!=='match',U.oy,+U.op,U.of,U.oa,U.oe]:[U.bs!=='all',U.bg,U.bo!==BO[U.bm],U.ba,U.bn]);load()}
 });
 $('#dlg').addEventListener('close',()=>{back=[];document.body.append($('#toast'))});
-$('#dlg').addEventListener('change',e=>{if(e.target.id==='sa'){U.sa=e.target.value;again();void simAges()}});
+$('#dlg').addEventListener('change',e=>{const{id,value}=e.target;if(id==='ss'){U.ss=value;again()}if(id==='sa'){U.sa=value;again();void simAges()}});
 $('#file').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   try{
